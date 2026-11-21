@@ -53,6 +53,12 @@ public final class DiscordPresenceManager {
 
     /** How long the game process waits before claiming the RPC connection from the launcher */
     private static final long GAME_TAKEOVER_DELAY_MS = 1500L;
+    /**
+     * Re-push the active presence periodically so the Discord Android app never expires an idle
+     * activity (its local RPC service drops quiet sessions after ~15–20 min or after a background
+     * reconnect).
+     */
+    private static final long KEEPALIVE_INTERVAL_MS = 120_000L;
 
     public enum Scene {
         /** Launcher in the foreground, nothing running */
@@ -176,6 +182,7 @@ public final class DiscordPresenceManager {
     private boolean mGameLogWatcherInstalled;
     @NonNull private volatile Snapshot mSnapshot;
     private int mRevision;
+    private final Runnable mKeepalive = this::keepaliveTick;
 
     @NonNull
     public static DiscordPresenceManager getInstance(@NonNull Context context) {
@@ -217,6 +224,7 @@ public final class DiscordPresenceManager {
             synchronized (this) { mReleased = false; }
             refresh();
         } else {
+            stopKeepalive();
             mExecutor.execute(() -> {
                 DiscordSdkBridge.clearRichPresence();
                 DiscordSdkBridge.shutdown();
@@ -328,6 +336,7 @@ public final class DiscordPresenceManager {
         synchronized (this) {
             mReleased = true;
         }
+        stopKeepalive();
         mExecutor.execute(() -> {
             DiscordSdkBridge.clearRichPresence();
             DiscordSdkBridge.shutdown();
@@ -375,6 +384,7 @@ public final class DiscordPresenceManager {
         synchronized (this) {
             mReleased = true;
         }
+        stopKeepalive();
         try {
             DiscordSdkBridge.clearRichPresence();
             DiscordSdkBridge.shutdown();
@@ -815,6 +825,34 @@ public final class DiscordPresenceManager {
         });
     }
 
+    private void scheduleKeepalive() {
+        mMainHandler.removeCallbacks(mKeepalive);
+        mMainHandler.postDelayed(mKeepalive, KEEPALIVE_INTERVAL_MS);
+    }
+
+    private void stopKeepalive() {
+        mMainHandler.removeCallbacks(mKeepalive);
+    }
+
+    private void keepaliveTick() {
+        final int revision;
+        final Snapshot snapshot;
+        synchronized (this) {
+            if (mReleased) return;
+            revision = mRevision;
+            snapshot = mSnapshot;
+        }
+        if (!isEnabled()) return;
+        mExecutor.execute(() -> {
+            // If the Discord app restarted or dropped the local RPC pipe, re-open the client first.
+            if (DiscordSdkBridge.isInitialized() && DiscordSdkBridge.getLastPresenceResult().startsWith("error")) {
+                Log.i(TAG, "Discord RPC reported error, reconnecting client");
+                DiscordSdkBridge.shutdown();
+            }
+            publish(snapshot, revision);
+        });
+    }
+
     private void publish(@NonNull Snapshot snapshot, int revision) {
         boolean released;
         synchronized (this) {
@@ -825,6 +863,7 @@ public final class DiscordPresenceManager {
         try {
             if (!DiscordSdkBridge.isInitialized() && !DiscordSdkBridge.initialize(hostContext(), Long.parseLong(APPLICATION_ID))) {
                 Log.i(TAG, "Discord SDK not ready yet, presence deferred");
+                scheduleKeepalive();
                 return;
             }
             DiscordSdkBridge.updateRichPresence(APP_NAME, snapshot.details, snapshot.state,
@@ -832,10 +871,12 @@ public final class DiscordPresenceManager {
                     snapshot.startMs, snapshot.statusDisplayType,
                     snapshot.scene == Scene.HOME ? YOUTUBE_URL : null, null,
                     BUTTON_DISCORD, DISCORD_INVITE_URL, BUTTON_YOUTUBE, YOUTUBE_URL);
+            scheduleKeepalive();
             // Let the UI pick up the acknowledgement a moment later
             mMainHandler.postDelayed(this::notifyListeners, 1200L);
         } catch (Throwable error) {
             Log.w(TAG, "Presence update failed", error);
+            scheduleKeepalive();
         }
     }
 
