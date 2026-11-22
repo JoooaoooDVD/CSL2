@@ -347,6 +347,11 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
             mCurrentTouchProcessor.cancelPendingActions();
             mCurrentTouchProcessor = pickEventProcessor(isGrabbing);
             mLastGrabState = isGrabbing;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                setPointerIcon(isGrabbing
+                        ? android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_NULL)
+                        : null);
+            }
             if (Tools.isAndroid8OrHigher() && mPointerCapture != null) {
                 try { mPointerCapture.ensureCaptured(); } catch (Throwable ignored) {}
             }

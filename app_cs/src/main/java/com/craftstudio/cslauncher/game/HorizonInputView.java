@@ -52,6 +52,37 @@ public class HorizonInputView extends GameView {
         }
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && Tools.isAndroid8OrHigher()) {
+            requestFocus();
+            post(() -> {
+                if (hasWindowFocus() && !hasPointerCapture()) {
+                    try { requestPointerCapture(); } catch (Throwable ignored) {}
+                }
+            });
+        }
+    }
+
+    @Override
+    public void onGrabState(boolean isGrabbing) {
+        super.onGrabState(isGrabbing);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            setPointerIcon(isGrabbing
+                    ? android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_NULL)
+                    : null);
+        }
+        if (isGrabbing && Tools.isAndroid8OrHigher()) {
+            post(() -> {
+                if (hasWindowFocus() && !hasPointerCapture()) {
+                    requestFocus();
+                    try { requestPointerCapture(); } catch (Throwable ignored) {}
+                }
+            });
+        }
+    }
+
     /** A primary-pointer touch the hotbar took: its MOVE/UP are swallowed until it lifts. */
     private boolean mHotbarTouch;
 
