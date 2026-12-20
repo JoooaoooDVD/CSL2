@@ -76,7 +76,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app_cs/src/main/jniLibs/arm64-v8a/libshaderc.so
-          key: libshaderc-arm64-shaderc-v2026.3-r1
+          key: libshaderc-arm64-shaderc-v2026.3-r2
 
       - name: Build libshaderc.so (shaderc v2026.3, Android arm64)
         if: steps.cache-shaderc.outputs.cache-hit != 'true'
@@ -123,6 +123,10 @@ jobs:
           file "$ROOT/out/libshaderc.so"
           readelf -d "$ROOT/out/libshaderc.so" | grep NEEDED
           ! readelf -d "$ROOT/out/libshaderc.so" | grep -q 'libstdc++.so.6'
+          # Strip DWARF (NDK Release still injects -g); keeps .dynsym so the45-symbol
+          # verification below and LWJGL's runtime lookups keep working.
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$ROOT/out/libshaderc.so"
+          ls -la "$ROOT/out/libshaderc.so"
           install -D "$ROOT/out/libshaderc.so" app_cs/src/main/jniLibs/arm64-v8a/libshaderc.so
 
       - name: Verify libshaderc.so exports LWJGL 3.4.x's full shaderc surface
