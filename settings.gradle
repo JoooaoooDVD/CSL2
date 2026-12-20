@@ -1,0 +1,24 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://jitpack.io" }
+    }
+}
+
+rootProject.name='CSLauncherPlus'
+include ':app_cs'
+
+include ':forge_installer'
+include ':cs_host_agent'
+include ':glfw:jni_bindings'
+include ':jreexec:jni_bindings'
+include ':sdl:jni_bindings'

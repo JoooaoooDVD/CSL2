@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Content manager, manage popup and control editor (Change 11) -->
+<resources>
+    <!-- Manager page -->
+    <string name="mm_eyebrow">MANAGE CONTENT</string>
+    <string name="mm_state_enabled">Enabled</string>
+    <string name="mm_state_disabled">Disabled</string>
+    <string name="mm_state_update">Update</string>
+    <string name="mm_filter_all">All</string>
+    <string name="mm_filter_enabled">Enabled</string>
+    <string name="mm_filter_disabled">Disabled</string>
+    <string name="mm_filter_updates">Updates</string>
+    <string name="mm_chip_count">%1$s  %2$d</string>
+    <string name="mm_search_mods">Search installed mods</string>
+    <string name="mm_search_rp">Search resource packs</string>
+    <string name="mm_search_sh">Search shader packs</string>
+    <string name="mm_browse">Browse</string>
+    <string name="mm_import">Import a file</string>
+    <string name="mm_import_short">Import</string>
+    <string name="mm_import_many">%1$d files imported</string>
+    <string name="mm_import_skipped">%1$d skipped: only %2$s files can be imported here</string>
+    <string name="mm_importing">Importing…</string>
+    <string name="mm_refresh">Check for updates</string>
+    <string name="mm_clear_search">Clear search</string>
+    <string name="mm_subtitle">%1$s  ·  %2$s</string>
+    <string name="mm_empty_title_mods">No mods yet</string>
+    <string name="mm_empty_title_rp">No resource packs yet</string>
+    <string name="mm_empty_title_sh">No shader packs yet</string>
+    <string name="mm_empty_desc_hmods">CS Engine runs Horizon content mods (.hmod files) from the profile\'s horizon-mods folder. Import one from a file, then turn it on in the game under Options › Mods and restart the game.</string>
+    <string name="hz_mods_title">CS Engine mods</string>
+    <string name="hz_mods_message">Java mods (Fabric, Forge, NeoForge .jar files) do not run on the CS Engine. It loads Horizon content mods (.hmod) from the profile\'s horizon-mods folder.\n\nImport an .hmod file here, start the game, and switch the mod on under Options › Mods (then restart the game once). Native mods (.hnmod) are compiled into the CS Engine already: install them from the Mods browser.</string>
+    <string name="hz_mods_import">Import .hmod</string>
+    <string name="hz_mods_registry">Horizon registry</string>
+    <string name="hz_browser_title">CS Engine mods</string>
+    <string name="hz_browser_subtitle">Horizon registry  ·  works with CS Engine</string>
+    <string name="hz_browser_back">Back</string>
+    <string name="hz_browser_tab_mods">Mods</string>
+    <string name="hz_browser_tab_packs">Resource packs</string>
+    <string name="hz_browser_search_hint">Search mods…</string>
+    <string name="hz_browser_loading">Loading the registry…</string>
+    <string name="hz_browser_offline">Could not reach the registry. Check your connection and try again.</string>
+    <string name="hz_browser_empty">Nothing matches.</string>
+    <string name="hz_browser_retry">Retry</string>
+    <string name="hz_browser_kind_builtin">Built-in</string>
+    <string name="hz_browser_kind_mod">Content mod</string>
+    <string name="hz_browser_kind_pack">Resource pack</string>
+    <string name="hz_browser_install">Install</string>
+    <string name="hz_browser_installed">Installed</string>
+    <string name="hz_browser_installing">…</string>
+    <string name="hz_browser_unavailable">Not available</string>
+    <string name="hz_browser_by">by %1$s  ·  v%2$s</string>
+    <string name="hz_browser_version">v%1$s</string>
+    <string name="hz_browser_enabled_toast">%1$s turned on. Restart the game if it is running.</string>
+    <string name="hz_browser_disabled_toast">%1$s turned off.</string>
+    <string name="hz_browser_pack_toast">%1$s added and selected under Options › Resource Packs.</string>
+    <string name="hz_browser_unavailable_why">%1$s is a native mod that this CS Engine build could not compile in. It will come back once its author updates it for the current engine.</string>
+    <string name="hz_browser_download_failed">Download failed: %1$s</string>
+    <string name="hz_browser_remove_q">Remove %1$s from this profile?</string>
+    <string name="hz_browser_remove">Remove</string>
+    <string name="mm_empty_desc_mods">Mods add new items, mobs, mechanics and performance boosts. Browse Modrinth and CurseForge, or import a .jar file.</string>
+    <string name="mm_empty_desc_rp">Resource packs change textures, models, sounds and menus. Browse the library, or import a .zip file.</string>
+    <string name="mm_empty_desc_sh">Shader packs add realistic lighting, shadows and water. They need Iris or OptiFine. Browse the library, or import a .zip file.</string>
+    <string name="mm_no_results">Nothing matches</string>
+    <string name="mm_no_results_desc">Try another name or show everything again.</string>
+    <string name="mm_show_all">Show all</string>
+
+    <!-- Manage popup -->
+    <string name="mc_title">What do you want to manage?</string>
+    <string name="mc_subtitle">Installed content of %1$s</string>
+    <string name="mc_desc_mods">Gameplay, items, mobs and performance</string>
+    <string name="mc_desc_rp">Textures, models, sounds and menus</string>
+    <string name="mc_desc_sh">Lighting, shadows, water and sky</string>
+    <string name="mc_desc_world">Saves, backups and datapacks</string>
+    <string name="mc_count">%1$d installed</string>
+    <string name="mc_count_loading">Counting…</string>
+    <string name="mc_filters">Filters</string>
+
+    <!-- World manager -->
+    <string name="mcl_worlds_title">Worlds</string>
+    <string name="mcl_worlds_subtitle">%1$d worlds in %2$s</string>
+    <string name="mcl_worlds_empty_title">No worlds yet</string>
+    <string name="mcl_worlds_empty_desc">Play the game once and your saves will show up here. Worlds live in the saves folder of this profile.</string>
+    <string name="mcl_world_detail">%1$s • played %2$s</string>
+    <string name="mcl_world_actions">%1$s</string>
+    <string name="mcl_world_rename">Rename</string>
+    <string name="mcl_world_rename_title">Rename world</string>
+    <string name="mcl_world_view_files">View files</string>
+    <string name="mcl_world_install_datapack">Install datapack (.zip)</string>
+    <string name="mcl_world_delete">Delete</string>
+    <string name="mcl_world_delete_title">Delete world?</string>
+    <string name="mcl_world_delete_message">Delete %1$s and everything inside it? This cannot be undone.</string>
+    <string name="mcl_world_renamed">World renamed</string>
+    <string name="mcl_world_deleted">World deleted</string>
+    <string name="mcl_world_datapack_installed">Datapack installed: %1$s</string>
+    <string name="mcl_world_datapack_invalid">Not a datapack (pack.mcmeta is missing)</string>
+
+    <!-- Control editor -->
+    <string name="ce_title">Controls editor</string>
+    <string name="ce_handle">Edit</string>
+    <string name="ce_section_add">ADD TO SCREEN</string>
+    <string name="ce_section_layout">LAYOUT</string>
+    <string name="ce_add_button">Button</string>
+    <string name="ce_add_drawer">Drawer</string>
+    <string name="ce_add_joystick">Joystick</string>
+    <string name="ce_load">Load a layout</string>
+    <string name="ce_load_desc">Open another saved control layout</string>
+    <string name="ce_save">Save layout</string>
+    <string name="ce_save_desc">Keep your changes in a file</string>
+    <string name="ce_default">Set as default</string>
+    <string name="ce_default_desc">Use a layout every time you play</string>
+    <string name="ce_export">Export layout</string>
+    <string name="ce_export_desc">Share the layout as a .json file</string>
+    <string name="ce_exit">Exit editor</string>
+    <string name="ce_layout_name">Layout: %1$s</string>
+    <string name="ce_hint">Tap the ⚙ tab at the top to add buttons. Tap any control to edit, resize or remap it.</string>
+    <string name="ce_added">Added. Drag it where you want.</string>
+    <string name="ce_edit_controls">Edit control</string>
+    <string name="mm_import_hnmod">.hnmod files are native CS Engine mods and are already compiled into the engine: install them from the Mods browser (Download button) instead of importing the file.</string>
+</resources>

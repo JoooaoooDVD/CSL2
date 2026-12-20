@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ───── shared ───── -->
+    <string name="tut_help_button">Help and tutorials</string>
+    <string name="tut_next">Next</string>
+    <string name="tut_done">Done</string>
+    <string name="tut_back">Back</string>
+    <string name="tut_close">Close</string>
+    <string name="tut_skip_step">Skip</string>
+    <string name="tut_retry">Retry</string>
+    <string name="tut_step_counter">%1$d / %2$d · %3$s</string>
+    <string name="tut_exit_title">Stop the tour?</string>
+    <string name="tut_exit_message">You can replay any guide later from Settings → Miscellaneous → Tutorials.</string>
+    <string name="tut_exit_confirm">Stop</string>
+    <string name="tut_exit_keep">Continue</string>
+    <string name="tut_fallback_target">This part of the screen isn\'t visible right now. Tap Retry, or Skip to continue.</string>
+    <string name="tut_fallback_navigation">Couldn\'t open that screen automatically. Tap Retry, or Skip to continue.</string>
+    <string name="tut_fallback_unavailable">This step needs a selected profile. Create one from the home screen first, then replay this guide.</string>
+    <string name="tut_fallback_cannot_start">Couldn\'t start the guide here. Go back to the home screen and try again.</string>
+    <string name="tut_module_done_toast">%1$s — done</string>
+
+    <!-- ───── first launch ───── -->
+    <string name="tut_setup_eyebrow">Welcome</string>
+    <string name="tut_setup_skip">Skip</string>
+    <string name="tut_welcome_title">Welcome to %1$s</string>
+    <string name="tut_welcome_subtitle">A one-minute tour shows you where everything is. You can skip it — nothing here is required, and it won\'t ask again.</string>
+    <string name="tut_welcome_heading">What you\'ll see</string>
+    <string name="tut_welcome_text">Eight quick stops on the home screen. No downloads, no changes to your settings.</string>
+    <string name="tut_welcome_note">Replay any guide later from Settings → Miscellaneous → Tutorials.</string>
+    <string name="tut_welcome_f1_t">Profiles &amp; versions</string>
+    <string name="tut_welcome_f1_b">One profile per Minecraft version or modpack</string>
+    <string name="tut_welcome_f2_t">Mods &amp; resources</string>
+    <string name="tut_welcome_f2_b">Browse Modrinth and CurseForge inside the launcher</string>
+    <string name="tut_welcome_f3_t">Minecraft look</string>
+    <string name="tut_welcome_f3_b">Vanilla menus or the CS Custom experience</string>
+    <string name="tut_welcome_f4_t">One-tap PLAY</string>
+    <string name="tut_welcome_f4_b">Downloads what\'s missing and starts the game</string>
+    <string name="tut_welcome_start">Take the tour</string>
+    <string name="tut_welcome_explore">Skip</string>
+
+    <!-- ───── Settings entry ───── -->
+    <string name="tut_pref_category">Help</string>
+    <string name="tut_pref_title">Tutorials</string>
+    <string name="tut_pref_summary">Launcher tour and short guides: profiles, Minecraft look, mods, settings</string>
+
+    <!-- ───── Tutorial Center ───── -->
+    <string name="tut_center_title">Tutorials</string>
+    <string name="tut_center_search_hint">Search guides</string>
+    <string name="tut_center_stats">%1$d of %2$d guides completed</string>
+    <string name="tut_center_resume">Resume</string>
+    <string name="tut_center_more">More</string>
+    <string name="tut_center_empty">No guides match.</string>
+    <string name="tut_center_start">Start</string>
+    <string name="tut_center_continue">Continue</string>
+    <string name="tut_center_replay">Replay</string>
+    <string name="tut_center_replay_all">Replay the launcher tour</string>
+    <string name="tut_center_reset">Reset progress</string>
+    <string name="tut_center_reset_message">Marks every guide as new. Launcher settings, profiles and accounts are not touched.</string>
+    <string name="tut_center_reset_confirm">Reset</string>
+    <string name="tut_center_reset_done">Progress reset</string>
+    <string name="tut_center_status_done">Completed</string>
+    <string name="tut_center_status_new">New</string>
+    <string name="tut_center_status_partial">Stopped at step %1$d of %2$d</string>
+    <string name="tut_center_badge_recommended">Recommended</string>
+    <string name="tut_center_badge_beginner">Beginner</string>
+    <string name="tut_center_minutes">~%1$d min</string>
+    <string name="tut_center_prereq">Best after: %1$s</string>
+    <plurals name="tut_center_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+    <string name="tut_help_subtitle">%1$d steps · guided</string>
+    <string name="tut_help_start">Start guide</string>
+    <string name="tut_help_all">All guides</string>
+    <string name="tut_help_already_running">A guide is already running</string>
+
+    <!-- ───── Guide: Launcher tour ───── -->
+    <string name="tut_home_title">Launcher tour</string>
+    <string name="tut_home_summary">The home screen in one minute</string>
+    <string name="tut_home_desc">Where your account, profile, version, PLAY, content and settings live. Eight stops, nothing is changed.</string>
+    <string name="tut_home_intro_t">This is your home screen</string>
+    <string name="tut_home_intro_b">Everything you need to play is on this one screen. Let\'s go through it — tap Next to move, Close to stop at any time.</string>
+    <string name="tut_home_account_t">Your account</string>
+    <string name="tut_home_account_b">Tap here to sign in with Microsoft or play offline with a username. Switch between saved accounts from the same menu.</string>
+    <string name="tut_home_profile_t">The selected profile</string>
+    <string name="tut_home_profile_b">A profile is a Minecraft version plus its mod loader, mods, RAM and controls. Whatever is shown here is what PLAY starts.</string>
+    <string name="tut_home_version_t">Minecraft version</string>
+    <string name="tut_home_version_b">Choose the game version for this profile — releases, snapshots and older versions. The launcher downloads it when you press PLAY.</string>
+    <string name="tut_home_edit_t">Edit the profile</string>
+    <string name="tut_home_edit_b">The pencil opens the profile editor: name and icon, version and mod loader, RAM, renderer, control layout — and the Minecraft Appearance (Vanilla or CS Custom).</string>
+    <string name="tut_home_play_t">PLAY</string>
+    <string name="tut_home_play_b">One tap. Missing files are downloaded first (you\'ll see “Downloading”), then the game launches. No separate install step.</string>
+    <string name="tut_home_browse_t">Browse content</string>
+    <string name="tut_home_browse_b">Mods, modpacks, resource packs and shaders from Modrinth and CurseForge, installed straight into the selected profile.</string>
+    <string name="tut_home_manage_t">Manage content</string>
+    <string name="tut_home_manage_b">See what\'s installed in this profile, toggle or remove mods, and manage your worlds.</string>
+    <string name="tut_home_settings_t">Settings</string>
+    <string name="tut_home_settings_b">Launcher theme, performance, controls and language. The Tutorials screen (Miscellaneous → Tutorials) lets you replay this tour.</string>
+    <string name="tut_home_done_t">That\'s the tour</string>
+    <string name="tut_home_done_b">Add an account, pick a version, press PLAY. More guides — profiles, the Minecraft look, mods, settings — are in the Tutorials screen.</string>
+
+    <!-- ───── Guide: Profiles & versions ───── -->
+    <string name="tut_prof_title">Profiles &amp; versions</string>
+    <string name="tut_prof_summary">Create, switch and edit profiles</string>
+    <string name="tut_prof_desc">How profiles work, how to switch or create one, and what the profile editor controls.</string>
+    <string name="tut_prof_what_t">What a profile is</string>
+    <string name="tut_prof_what_b">Each profile keeps its own Minecraft version, mod loader, mods, RAM and controls. Keep a vanilla profile and a modded one side by side without conflicts.</string>
+    <string name="tut_prof_version_t">Changing the version</string>
+    <string name="tut_prof_version_b">This picker changes the version of the selected profile. Installed versions are kept, so switching back is instant.</string>
+    <string name="tut_prof_switch_t">Switch or create</string>
+    <string name="tut_prof_switch_b">Opens the profile list. Pick another profile, or create a new one and choose its version and mod loader (Fabric, Forge, NeoForge, Quilt, OptiFine).</string>
+    <string name="tut_prof_edit_t">Open the editor</string>
+    <string name="tut_prof_edit_b">The pencil opens the full editor for the selected profile. Next stop: inside the editor.</string>
+    <string name="tut_prof_editor_t">The profile editor</string>
+    <string name="tut_prof_editor_b">Name, icon and banner at the top. The rows below each open a picker — nothing is applied until you save.</string>
+    <string name="tut_prof_row_version_t">Version &amp; mod loader</string>
+    <string name="tut_prof_row_version_b">Change the Minecraft version or install a mod loader for this profile. The loader is downloaded on the next PLAY.</string>
+    <string name="tut_prof_row_jvm_t">RAM &amp; Java arguments</string>
+    <string name="tut_prof_row_jvm_b">Per-profile memory and JVM flags. Leave it on the default unless a modpack asks for more RAM.</string>
+    <string name="tut_prof_save_t">Save</string>
+    <string name="tut_prof_save_b">Save applies your changes; Back discards them. The home screen shows the updated profile right away.</string>
+
+    <!-- ───── Guide: Minecraft look ───── -->
+    <string name="tut_look_title">Minecraft look: Vanilla vs CS Custom</string>
+    <string name="tut_look_summary">Original menus or the Craft Studio style</string>
+    <string name="tut_look_desc">What “Minecraft Appearance” in the profile editor does, what each option changes, and the version it needs.</string>
+    <string name="tut_look_intro_t">Two looks for the game itself</string>
+    <string name="tut_look_intro_b">Besides the launcher theme, each profile can change how Minecraft\'s own menus look. It\'s set per profile in the editor — opening it now.</string>
+    <string name="tut_look_row_t">Minecraft Appearance</string>
+    <string name="tut_look_row_b">This row shows the current look of the profile and opens the chooser. Two options: Vanilla Experience and CS Custom Experience.</string>
+    <string name="tut_look_vanilla_t">Vanilla Experience</string>
+    <string name="tut_look_vanilla_b">The original Minecraft main menu and loading screen, exactly as Mojang ships them. Nothing is added to the game.</string>
+    <string name="tut_look_custom_t">CS Custom Experience</string>
+    <string name="tut_look_custom_b">A dark obsidian menu with platinum accents: Craft Studio title, night panorama, restyled buttons, custom splashes and a dark loading screen. You can pick which parts to apply.</string>
+    <string name="tut_look_how_t">How it works</string>
+    <string name="tut_look_how_b">CS Custom is a resource pack the launcher builds for the profile\'s version at launch and enables automatically. It needs Minecraft 1.21 or newer; on older versions the profile stays Vanilla. Game files are never modified.</string>
+    <string name="tut_look_done_t">Change it any time</string>
+    <string name="tut_look_done_b">Switch between the two looks whenever you like — it takes effect on the next PLAY of this profile.</string>
+
+    <!-- ───── Guide: Mods & resources ───── -->
+    <string name="tut_br_title">Mods &amp; resources</string>
+    <string name="tut_br_summary">Find and install content</string>
+    <string name="tut_br_desc">How to browse Modrinth and CurseForge, filter for your version, install into a profile and manage what\'s installed.</string>
+    <string name="tut_br_open_t">Browse content</string>
+    <string name="tut_br_open_b">Everything installs into the selected profile, so pick the right profile first. Opening the browser now.</string>
+    <string name="tut_br_tabs_t">Mods, packs, shaders, worlds</string>
+    <string name="tut_br_tabs_b">Switch what you\'re looking for here. Mods need a mod loader on the profile; resource packs work everywhere; shaders need Iris or OptiFine.</string>
+    <string name="tut_br_source_t">Modrinth or CurseForge</string>
+    <string name="tut_br_source_b">Two catalogues, same flow. If something is missing on one, try the other.</string>
+    <string name="tut_br_search_t">Search &amp; filters</string>
+    <string name="tut_br_search_b">Type a name, then narrow by Minecraft version and loader with the filters so results match your profile.</string>
+    <string name="tut_br_grid_t">Install</string>
+    <string name="tut_br_grid_b">Open an item to read about it and choose a version; the download button installs it into the profile. Required dependencies are offered along with it.</string>
+    <string name="tut_br_import_t">Import a modpack</string>
+    <string name="tut_br_import_b">Already have a .mrpack or CurseForge zip? Import it here — the launcher creates a profile with the right version and loader.</string>
+    <string name="tut_br_manage_t">Manage what\'s installed</string>
+    <string name="tut_br_manage_b">Back on the home screen, Manage content lists installed mods, packs, shaders and worlds for the profile — toggle, update or remove them there.</string>
+
+    <!-- ───── Guide: Settings ───── -->
+    <string name="tut_set_title">Settings &amp; themes</string>
+    <string name="tut_set_summary">Theme, performance, controls</string>
+    <string name="tut_set_desc">A quick map of the settings hub: which card does what, and where the Tutorials screen is.</string>
+    <string name="tut_set_open_t">Launcher settings</string>
+    <string name="tut_set_open_b">Launcher-wide settings live behind this button; profile-specific ones (version, RAM, controls layout) are in the profile editor. Opening the hub now.</string>
+    <string name="tut_set_appearance_t">Launcher appearance</string>
+    <string name="tut_set_appearance_b">Dark, light or system theme, accent colour and animations. This is the launcher\'s look — the game\'s look is set per profile.</string>
+    <string name="tut_set_video_t">Video &amp; renderer</string>
+    <string name="tut_set_video_b">Renderer, resolution scale and V-Sync. Lowering the resolution scale is the quickest FPS boost on weaker phones.</string>
+    <string name="tut_set_java_t">Java &amp; memory</string>
+    <string name="tut_set_java_b">Default RAM allocation and Java runtime for all profiles. Profiles can override it.</string>
+    <string name="tut_set_control_t">Controls</string>
+    <string name="tut_set_control_b">Touch button size, mouse speed, gyro and gamepad. The in-game layout itself is edited from the Controls button on the home screen.</string>
+    <string name="tut_set_misc_t">Miscellaneous</string>
+    <string name="tut_set_misc_b">Download source, updates, Discord presence — and Tutorials, where you can replay every guide.</string>
+    <string name="tut_set_language_t">Language</string>
+    <string name="tut_set_language_b">The launcher language, including Hinglish and Hindi. The game keeps its own language setting.</string>
+</resources>

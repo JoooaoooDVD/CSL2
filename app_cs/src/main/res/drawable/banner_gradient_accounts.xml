@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Distinct deep charcoal gradient banner background for Account management -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:startColor="#232327"
+        android:centerColor="#121215"
+        android:endColor="#070708" />
+</shape>

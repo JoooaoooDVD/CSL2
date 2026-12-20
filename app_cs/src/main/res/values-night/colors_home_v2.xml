@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home redesign (night): charcoal grey palette, no blue -->
+<resources>
+    <color name="hm_backdrop_top">#101014</color>
+    <color name="hm_backdrop_bottom">#0B0B0E</color>
+    <color name="hm_card">#E616161A</color>
+    <color name="hm_card_pressed">#F2202026</color>
+    <color name="hm_card_stroke">#2A2A30</color>
+    <color name="hm_inner">#17171B</color>
+    <color name="hm_inner_clear">#0017171B</color>
+    <color name="hm_inner_stroke">#37373D</color>
+    <color name="hm_text">#F2F5FA</color>
+    <color name="hm_text_dim">#9C9CA4</color>
+    <color name="hm_icon">#E8EDF6</color>
+    <color name="hm_tile_blue_start">#232329</color>
+    <color name="hm_tile_blue_end">#17171C</color>
+    <color name="hm_tile_blue_stroke">#3A3A42</color>
+    <color name="hm_tile_purple_start">#232329</color>
+    <color name="hm_tile_purple_end">#17171C</color>
+    <color name="hm_tile_purple_stroke">#3A3A42</color>
+    <color name="hm_cube">#C9C9D1</color>
+    <color name="hm_servers">#B9B9C2</color>
+    <!-- Profile picker -->
+    <color name="hm_dialog">#141417</color>
+    <color name="hm_accent">#C6C6CE</color>
+    <color name="hm_accent_fill">#26C6C6CE</color>
+    <color name="hm_accent_stroke">#99C6C6CE</color>
+    <color name="hm_accent_clear">#00C6C6CE</color>
+    <color name="hm_accent_soft">#14C6C6CE</color>
+    <color name="hm_profile_active">#3DDC84</color>
+    <color name="hm_green_fill">#1B3A2A</color>
+    <color name="hm_green_text">#7CE3A2</color>
+    <color name="hm_scrim">#B3070708</color>
+    <color name="hm_side_start">#1D1D22</color>
+    <color name="hm_side_end">#141417</color>
+    <!-- Home cards with artwork -->
+    <color name="hm_card_fade_start">#FA141417</color>
+    <color name="hm_card_fade_center">#C4141417</color>
+    <color name="hm_card_fade_end">#1A141417</color>
+    <color name="hm_text_shadow">#A6000000</color>
+    <color name="hm_chevron_bg">#8C101014</color>
+    <color name="hm_chevron_stroke">#33FFFFFF</color>
+    <!-- Create instance popups -->
+    <color name="hm_amber">#FFC862</color>
+    <color name="hm_amber_fill">#33FFB547</color>
+    <color name="hm_amber_stroke">#99FFC862</color>
+    <color name="hm_busy_scrim">#EB141417</color>
+    <color name="hm_field">#101014</color>
+    <color name="hm_divider">#2A2A30</color>
+</resources>

@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_height="match_parent"
+	android:layout_width="match_parent"
+	android:layout_alignParentRight="true"
+	android:id="@+id/main_drawer_options"
+	android:background="@drawable/no_focus_shown"
+	android:keepScreenOn="true">
+
+	<FrameLayout
+		android:id="@+id/content_frame"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent">
+
+		<com.craftstudio.cslauncher.input.ControlLayout
+			android:id="@+id/main_control_layout"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent">
+
+			<com.craftstudio.cslauncher.game.GameView
+				android:id="@+id/main_game_render_view"
+				android:layout_width="fill_parent"
+				android:layout_height="fill_parent"
+				android:defaultFocusHighlightEnabled="false"
+                tools:ignore="UnusedAttribute">
+
+				<com.craftstudio.cslauncher.game.GameCursorView
+					android:layout_height="match_parent"
+					android:layout_width="match_parent"
+					android:orientation="vertical"
+					android:id="@+id/main_cursorview"
+					android:focusable="false"
+					android:translationZ="1dp"
+					android:visibility="gone"
+					app:defaultCursorDrawable="@drawable/ic_mouse_pointer"/>
+
+			</com.craftstudio.cslauncher.game.GameView>
+
+
+			<com.craftstudio.cslauncher.input.keyboard.TouchCharInput
+				android:id="@+id/mainTouchCharInput"
+				android:layout_width="1dp"
+				android:layout_height="1dp"
+				android:background="@android:color/darker_gray"
+				android:ems="10"
+				android:imeOptions="flagNoFullscreen|flagNoExtractUi|flagNoPersonalizedLearning|actionDone"
+				android:inputType="textFilter|textImeMultiLine|textAutoComplete|textAutoCorrect"
+				tools:ignore="TouchTargetSizeCheck" />
+
+			<ImageView
+				android:id="@+id/drawer_button"
+				android:layout_width="44dp"
+				android:layout_height="40dp"
+				android:layout_gravity="center_horizontal"
+				android:background="@null"
+				android:contentDescription="@string/ce_title"
+				android:elevation="10dp"
+				android:outlineProvider="none"
+				android:padding="11dp"
+				android:scaleType="fitCenter"
+				android:src="@drawable/ic_sharp_settings_24"
+				android:tint="#FFFFFFFF" />
+			<com.craftstudio.cslauncher.input.mouse.HotbarView
+				android:id="@+id/hotbar_view"
+				android:layout_width="0px"
+				android:layout_height="0px"/>
+
+		</com.craftstudio.cslauncher.input.ControlLayout>
+
+		<FrameLayout
+			android:id="@+id/main_loading_screen"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:clickable="false"
+			android:focusable="false"
+			android:visibility="visible">
+
+			<include layout="@layout/view_launch_screen" />
+		</FrameLayout>
+
+		<com.kdt.LoggerView
+			android:id="@+id/mainLoggerView"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:visibility="gone"
+			/>
+
+	</FrameLayout>
+
+	<!-- In-game menu: the drawer child is the transparent frame (DrawerLayout ignores the right
+	     margin of a right drawer), the card inside floats away from the screen edges -->
+	<FrameLayout
+		android:id="@+id/main_drawer_panel"
+		android:layout_width="264dp"
+		android:layout_height="match_parent"
+		android:layout_gravity="right"
+		android:clickable="true"
+		android:focusable="false"
+		android:fitsSystemWindows="false"
+		android:paddingStart="6dp"
+		android:paddingTop="10dp"
+		android:paddingEnd="10dp"
+		android:paddingBottom="10dp">
+
+		<LinearLayout
+			android:id="@+id/main_drawer_card"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:background="@drawable/bg_gm_panel"
+			android:elevation="12dp"
+			android:orientation="vertical">
+
+			<LinearLayout
+				android:id="@+id/main_drawer_header"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
+				android:paddingStart="14dp"
+				android:paddingTop="14dp"
+				android:paddingEnd="14dp"
+				android:paddingBottom="12dp">
+
+				<FrameLayout
+					android:id="@+id/main_drawer_logo"
+					android:layout_width="44dp"
+					android:layout_height="44dp"
+					android:background="@drawable/bg_gm_header_tile">
+
+					<ImageView
+						android:id="@+id/main_drawer_logo_icon"
+						android:layout_width="22dp"
+						android:layout_height="22dp"
+						android:layout_gravity="center"
+						android:importantForAccessibility="no"
+						android:src="@drawable/ic_gm_gamepad"
+						android:tint="#FF17171B" />
+				</FrameLayout>
+
+				<View
+					android:layout_width="8dp"
+					android:layout_height="8dp"
+					android:layout_marginStart="10dp"
+					android:layout_marginEnd="2dp"
+					android:background="@drawable/bg_gm_dot" />
+
+
+				<LinearLayout
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_marginStart="12dp"
+					android:layout_weight="1"
+					android:orientation="vertical">
+
+					<TextView
+						android:id="@+id/main_drawer_title"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:fontFamily="sans-serif-medium"
+						android:singleLine="true"
+						android:text="@string/gm_title_game"
+						android:textColor="#FFF2F5FA"
+						android:textSize="17sp"
+						android:textStyle="bold" />
+
+					<TextView
+						android:id="@+id/main_drawer_subtitle"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="2dp"
+						android:ellipsize="end"
+						android:singleLine="true"
+						android:textColor="#FF9C9CA4"
+						android:textSize="11.5sp" />
+				</LinearLayout>
+			</LinearLayout>
+
+			<View
+				android:layout_width="match_parent"
+				android:layout_height="1dp"
+				android:layout_marginStart="14dp"
+				android:layout_marginEnd="14dp"
+				android:background="#FF2A2A30" />
+
+			<ListView
+				android:id="@+id/main_navigation_view"
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:layout_weight="1"
+				android:clipToPadding="false"
+				android:divider="@null"
+				android:dividerHeight="0dp"
+				android:listSelector="@android:color/transparent"
+				android:overScrollMode="never"
+				android:paddingStart="10dp"
+				android:paddingTop="7dp"
+				android:paddingEnd="10dp"
+				android:paddingBottom="7dp"
+				android:scrollbars="none" />
+
+			<TextView
+				android:id="@+id/main_drawer_footer"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:gravity="center"
+				android:paddingTop="6dp"
+				android:paddingBottom="10dp"
+				android:text="@string/gm_footer"
+				android:textColor="#FF7C7C84"
+				android:textSize="10.5sp" />
+		</LinearLayout>
+	</FrameLayout>
+
+</androidx.drawerlayout.widget.DrawerLayout>
+

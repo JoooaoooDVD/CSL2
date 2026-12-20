@@ -1,0 +1,801 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    CS Launcher Plus home content (mockup layout): banner, selected profile + EDIT + PLAY,
+    then the Browser Resources / Manager cards. The three rows are weight based (with
+    minimum heights) so the pane always fits the available height on phones.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/home_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- ══════════════ BANNER ══════════════ -->
+    <FrameLayout
+        android:id="@+id/home_banner_frame"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="51"
+        android:minHeight="78dp"
+        android:background="@drawable/bg_home_banner"
+        android:clipToOutline="true">
+
+        <!-- Default banner art, replaced by the profile / launcher background when set -->
+        <ImageView
+            android:id="@+id/right_pane_wallpaper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:src="@drawable/banner_home" />
+
+        <!-- Optional custom video background -->
+        <com.kdt.mcgui.CenterCropVideoView
+            android:id="@+id/right_pane_wallpaper_video"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_home_banner_shade" />
+
+        <!-- Notification Center bell: unread badge, opens the in-app center -->
+        <LinearLayout
+            android:id="@+id/home_banner_bell"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="start|top"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_home_chip_dark"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@string/notify_bell_desc"
+                android:src="@drawable/ic_px_bell"
+                android:tint="@color/home_white" />
+
+            <TextView
+                android:id="@+id/home_banner_bell_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="16dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_notify_badge"
+                android:gravity="center"
+                android:minWidth="16dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textColor="@android:color/white"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="3"
+                tools:visibility="visible" />
+        </LinearLayout>
+
+        <!-- Selected version + loader: opens the profile list -->
+        <LinearLayout
+            android:id="@+id/home_banner_version_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="end|top"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_home_chip_dark"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_home_cube_small" />
+
+            <TextView
+                android:id="@+id/home_banner_version"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:ellipsize="end"
+                android:maxWidth="200dp"
+                android:singleLine="true"
+                android:textColor="@color/home_white"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                tools:text="26.3 • Fabric" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_home_chevron_down_white" />
+        </LinearLayout>
+
+        <!-- MINECRAFT wordmark -->
+        <LinearLayout
+            android:id="@+id/home_banner_wordmark"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start|bottom"
+            android:layout_marginStart="18dp"
+            android:layout_marginBottom="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/home_banner_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/minecraft_ten"
+                android:includeFontPadding="false"
+                android:shadowColor="#B3000000"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:text="@string/home_banner_title"
+                android:textColor="@color/home_white"
+                android:textSize="@dimen/hm_title_size" />
+
+            <TextView
+                android:id="@+id/home_banner_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:letterSpacing="0.42"
+                android:shadowColor="#99000000"
+                android:shadowRadius="5"
+                android:text="@string/home_banner_subtitle"
+                android:textColor="@color/home_white_dim"
+                android:textSize="@dimen/hm_subtitle_size" />
+        </LinearLayout>
+
+        <!-- FAST | STABLE | CUSTOMIZABLE -->
+        <LinearLayout
+            android:id="@+id/home_banner_features"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_gravity="end|bottom"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_home_features"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_badge_fast" />
+
+            <TextView
+                style="@style/Home.BannerBadge"
+                android:text="@string/home_banner_fast" />
+
+            <View style="@style/Home.BannerBadgeDivider" />
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_badge_stable" />
+
+            <TextView
+                style="@style/Home.BannerBadge"
+                android:text="@string/home_banner_stable" />
+
+            <View style="@style/Home.BannerBadgeDivider" />
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_badge_custom" />
+
+            <TextView
+                style="@style/Home.BannerBadge"
+                android:text="@string/home_banner_customizable" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_home_banner_border" />
+    </FrameLayout>
+
+    <!-- ══════════════ SELECTED PROFILE + EDIT + PLAY ══════════════ -->
+    <LinearLayout
+        android:id="@+id/home_action_row"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="9dp"
+        android:layout_weight="22"
+        android:minHeight="50dp"
+        android:orientation="horizontal">
+
+        <!--
+            Selected profile card (Change #10): profile icon tile with an "active" dot, accent
+            label, bold name, "version • loader" line and a round chevron. The whole card opens
+            the profile picker. The mcVersionSpinner stays as the (hidden) data owner: the
+            fragment mirrors its icon + name into the visible views.
+        -->
+        <FrameLayout
+            android:id="@+id/home_profile_card"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="43"
+            android:background="@drawable/bg_home_card_navy"
+            android:clickable="true"
+            android:contentDescription="@string/home_selected_profile"
+            android:focusable="true">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_profile_glow"
+                android:duplicateParentState="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="7dp"
+                android:paddingEnd="9dp">
+
+                <FrameLayout
+                    android:id="@+id/home_profile_tile_wrap"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp">
+
+                    <FrameLayout
+                        android:id="@+id/home_profile_tile"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_pp_icon_tile">
+
+                        <ImageView
+                            android:id="@+id/home_profile_icon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:padding="5dp"
+                            android:scaleType="fitCenter" />
+                    </FrameLayout>
+
+                    <View
+                        android:id="@+id/home_profile_dot"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_home_profile_dot" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:singleLine="true"
+                        android:text="@string/home_selected_profile"
+                        android:textAllCaps="true"
+                        android:textColor="@color/hm_accent"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/home_profile_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:textColor="@color/hm_text"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/home_profile_detail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:textColor="@color/hm_text_dim"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/home_profile_chevron"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_home_profile_chevron"
+                    android:duplicateParentState="true">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_home_chevron_down" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- Data owner only (list, selection, picker, editor), never shown -->
+            <com.kdt.mcgui.mcVersionSpinner
+                android:id="@+id/mc_version_spinner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                app:drawableStartSize="@dimen/_30sdp"
+                app:drawableStartIntegerScaling="true" />
+        </FrameLayout>
+
+        <!-- EDIT card -->
+        <!-- Fixed width: the label is never cut; the profile and PLAY cards share what is left -->
+        <FrameLayout
+            android:id="@+id/home_edit_card"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="9dp"
+            android:background="@drawable/bg_home_card_navy"
+            android:minWidth="112dp"
+            android:padding="7dp">
+
+            <LinearLayout
+                android:id="@+id/edit_profile_button"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_edit_inner"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:tooltipText="@string/home_edit">
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_home_pencil_edit" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:letterSpacing="0.06"
+                    android:singleLine="true"
+                    android:text="@string/home_edit"
+                    android:textColor="@color/hm_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- PLAY (becomes the download progress ring while tasks run) -->
+        <FrameLayout
+            android:id="@+id/home_play_container"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="9dp"
+            android:layout_weight="42">
+
+            <FrameLayout
+                android:id="@+id/play_button"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_play"
+                android:clickable="true"
+                android:focusable="true">
+
+                <!-- Pixel texture, clipped to the rounded face -->
+                <FrameLayout
+                    android:id="@+id/home_play_face"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_margin="3dp"
+                    android:background="@drawable/bg_home_play_clip"
+                    android:clipToOutline="true">
+
+                    <ImageView
+                        android:id="@+id/home_play_texture"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/home_play_texture" />
+
+                    <View
+                        android:id="@+id/home_play_glint"
+                        android:layout_width="70dp"
+                        android:layout_height="match_parent"
+                        android:alpha="0"
+                        android:background="@drawable/bg_home_play_glint"
+                        android:rotation="0" />
+
+                    <!-- Downloading skin: dark face + growing fill + light sweep (all hidden at rest) -->
+                    <View
+                        android:id="@+id/home_play_download_bg"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:alpha="0"
+                        android:background="@drawable/bg_home_play_downloading"
+                        android:visibility="gone" />
+
+                    <View
+                        android:id="@+id/home_play_download_fill"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:alpha="0"
+                        android:background="@drawable/bg_home_play_fill"
+                        android:visibility="gone" />
+
+                    <View
+                        android:id="@+id/home_play_download_sweep"
+                        android:layout_width="90dp"
+                        android:layout_height="match_parent"
+                        android:alpha="0"
+                        android:background="@drawable/bg_home_play_download_glint"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <View
+                    android:id="@+id/home_play_edge"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_margin="3dp"
+                    android:background="@drawable/bg_home_play_edge"
+                    android:duplicateParentState="true" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="@dimen/hm_play_padding_start"
+                    android:paddingEnd="8dp">
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <ImageView
+                        android:id="@+id/home_play_icon"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_home_play_dark" />
+
+                    <!-- Download badge: pulsing halo + bobbing arrow -->
+                    <FrameLayout
+                        android:id="@+id/home_play_download_badge"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:visibility="gone">
+
+                        <View
+                            android:id="@+id/home_play_download_ring"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_home_play_download_ring" />
+
+                        <ImageView
+                            android:id="@+id/home_play_download_icon"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_lib_download"
+                            app:tint="#FF8DB8FF" />
+                    </FrameLayout>
+
+                    <View
+                        android:id="@+id/home_play_divider"
+                        android:layout_width="1dp"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:background="#330E1525" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/home_play_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:letterSpacing="0.06"
+                            android:singleLine="true"
+                            android:text="@string/home_play"
+                            android:textColor="#FF0E1525"
+                            android:textSize="@dimen/hm_play_size"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/home_play_subtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxWidth="170dp"
+                            android:singleLine="true"
+                            android:textColor="#FF1B2740"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            tools:text="26.3 • Fabric" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <!-- Profile list shortcut -->
+                    <ImageView
+                        android:id="@+id/home_play_more"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/home_selected_profile"
+                        android:focusable="true"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_home_chevron_down_dark" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- Download arc travelling around the button outline -->
+            <com.craftstudio.cslauncher.OutlineArcProgressView
+                android:id="@+id/home_play_arc"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_margin="3.5dp"
+                android:clickable="false"
+                android:focusable="false" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- ══════════════ BROWSER RESOURCES + MANAGER ══════════════ -->
+    <!-- Same card colour for both, each with its own artwork -->
+    <LinearLayout
+        android:id="@+id/home_cards_row"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="9dp"
+        android:layout_weight="28"
+        android:minHeight="58dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/home_card_browser"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_home_card_navy"
+            android:clickable="true"
+            android:focusable="true"
+            android:tooltipText="@string/home_nav_browser">
+
+            <!-- Card artwork (right side), faded into the card colour on the left -->
+            <ImageView
+                android:id="@+id/home_card_browser_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:src="@drawable/banner_home_browser" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_card_art_fade" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="10dp">
+
+                <FrameLayout
+                    android:id="@+id/home_card_browser_tile"
+                    android:layout_width="@dimen/hm_tile_size"
+                    android:layout_height="@dimen/hm_tile_size"
+                    android:background="@drawable/bg_home_tile_blue">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:padding="@dimen/hm_tile_padding"
+                        android:src="@drawable/ic_home_download_glow" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:letterSpacing="0.02"
+                        android:shadowColor="@color/hm_text_shadow"
+                        android:shadowDy="1"
+                        android:shadowRadius="4"
+                        android:singleLine="true"
+                        android:text="@string/home_card_browser_title"
+                        android:textColor="@color/hm_text"
+                        android:textSize="@dimen/hm_card_title_size"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:shadowColor="@color/hm_text_shadow"
+                        android:shadowDy="1"
+                        android:shadowRadius="4"
+                        android:singleLine="true"
+                        android:text="@string/home_card_browser_desc"
+                        android:textColor="@color/hm_text_dim"
+                        android:textSize="@dimen/hm_card_desc_size" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/home_card_browser_chevron"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_home_card_chevron"
+                    android:contentDescription="@null"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_home_chevron_right" />
+            </LinearLayout>
+
+            <!-- Hairline + pressed tint above the artwork -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_card_overlay"
+                android:duplicateParentState="true" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/home_card_manager"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="9dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_home_card_navy"
+            android:clickable="true"
+            android:focusable="true"
+            android:tooltipText="@string/home_nav_manager">
+
+            <!-- Card artwork (right side), faded into the card colour on the left -->
+            <ImageView
+                android:id="@+id/home_card_manager_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:src="@drawable/banner_home_manager" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_card_art_fade" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="10dp">
+
+                <FrameLayout
+                    android:id="@+id/home_card_manager_tile"
+                    android:layout_width="@dimen/hm_tile_size"
+                    android:layout_height="@dimen/hm_tile_size"
+                    android:background="@drawable/bg_home_tile_blue">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:padding="@dimen/hm_tile_padding"
+                        android:src="@drawable/ic_home_servers"
+                        android:tint="@color/hm_cube" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:letterSpacing="0.02"
+                        android:shadowColor="@color/hm_text_shadow"
+                        android:shadowDy="1"
+                        android:shadowRadius="4"
+                        android:singleLine="true"
+                        android:text="@string/home_card_manager_title"
+                        android:textColor="@color/hm_text"
+                        android:textSize="@dimen/hm_card_title_size"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:shadowColor="@color/hm_text_shadow"
+                        android:shadowDy="1"
+                        android:shadowRadius="4"
+                        android:singleLine="true"
+                        android:text="@string/home_card_manager_desc"
+                        android:textColor="@color/hm_text_dim"
+                        android:textSize="@dimen/hm_card_desc_size" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/home_card_manager_chevron"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_home_card_chevron"
+                    android:contentDescription="@null"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_home_chevron_right" />
+            </LinearLayout>
+
+            <!-- Hairline + pressed tint above the artwork -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home_card_overlay"
+                android:duplicateParentState="true" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

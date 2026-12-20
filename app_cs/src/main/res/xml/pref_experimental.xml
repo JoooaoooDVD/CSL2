@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app2="http://schemas.android.com/apk/res-auto">
+    <com.craftstudio.cslauncher.prefs.BackButtonPreference />
+    <PreferenceCategory android:layout="@layout/item_settings_section" android:title="@string/preference_category_experimental_settings">
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:key="dump_shaders"
+            android:icon="@drawable/ic_px_shader_dump"
+            android:title="@string/preference_shader_dump_title"
+            android:summary="@string/preference_shader_dump_description"
+            />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:defaultValue="false"
+            android:key="bigCoreAffinity"
+            android:icon="@drawable/ic_px_bigcore"
+            android:title="@string/preference_force_big_core_title"
+            android:summary="@string/preference_force_big_core_desc" />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:defaultValue="false"
+            android:key="freedrenoSysmem"
+            android:icon="@drawable/ic_px_sysmem"
+            android:title="@string/preference_sysmem_title"
+            android:summary="@string/preference_sysmem_summary"
+            />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:defaultValue="false"
+            android:key="alsoftForceOpenSL"
+            android:icon="@drawable/ic_px_opensl"
+            android:title="@string/preference_alsoft_opensl_title"
+            android:summary="@string/preference_alsoft_opensl_summary"
+            />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:key="disableCurseforgeApi"
+            android:icon="@drawable/ic_px_curseforge_off"
+            android:defaultValue="false"
+            android:title="@string/preference_disable_curseforge_title"
+            android:summary="@string/preference_disable_curseforge_desc" />
+        <EditTextPreference
+            android:layout="@layout/item_setting_row"
+            android:icon="@drawable/ic_px_api_key"
+            android:key="curseforgeApiKeyOverride"
+            android:title="@string/preference_curseforge_api_key_title"
+            android:summary="@string/preference_curseforge_api_key_desc"
+            android:dialogTitle="@string/preference_curseforge_api_key_title"
+            android:dialogMessage="@string/preference_curseforge_api_key_desc" />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:defaultValue="false"
+            android:key="ubwcWorkaround"
+            android:icon="@drawable/ic_px_ubwc"
+            android:title="@string/preference_ubwc_title"
+            android:summary="@string/preference_ubwc_summary"
+            />
+    </PreferenceCategory>
+</PreferenceScreen>

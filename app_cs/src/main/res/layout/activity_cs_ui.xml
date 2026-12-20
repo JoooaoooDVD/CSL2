@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    CS Launcher Plus home shell: a left rail (logo + the navigation dock, top to bottom) and,
+    to its right, the top bar (brand, CS Friends bell, account, partners, help, settings) over
+    the content area. The rail is the same on every phone; the dock scrolls when short.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home_backdrop"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <!-- ══════════════ LEFT RAIL ══════════════ -->
+    <LinearLayout
+        android:id="@+id/cs_side_rail"
+        android:layout_width="@dimen/side_rail_width"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_side_rail"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_side_rail_logo">
+
+            <ImageView
+                android:id="@+id/brand_logo"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/app_short_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_cs_full" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="28dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="6dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <ScrollView
+            android:id="@+id/top_nav_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <FrameLayout
+                    android:id="@+id/top_nav_dock"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="wrap_content">
+
+                    <View
+                        android:id="@+id/top_nav_indicator"
+                        android:layout_width="@dimen/side_rail_item_width"
+                        android:layout_height="@dimen/side_rail_item_height"
+                        android:layout_gravity="center_horizontal"
+                        android:background="@drawable/bg_side_rail_indicator"
+                        android:visibility="invisible" />
+
+                    <LinearLayout
+                        android:id="@+id/top_nav_items"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:showDividers="middle"
+                        android:divider="@drawable/divider_side_rail_gap">
+
+                <ImageButton
+                    android:id="@+id/nav_home"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_home"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_nav_home"
+                    android:tooltipText="@string/home_nav_home" />
+
+                <ImageButton
+                    android:id="@+id/mod_store_button"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_browser"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_download"
+                    android:tooltipText="@string/home_nav_browser" />
+
+                <ImageButton
+                    android:id="@+id/open_files_button"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_manager"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_manager"
+                    android:tooltipText="@string/home_nav_manager" />
+
+                <ImageButton
+                    android:id="@+id/nav_multiplayer"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/friends_nav"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_multiplayer"
+                    android:tooltipText="@string/friends_nav" />
+
+                <ImageButton
+                    android:id="@+id/nav_skins"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_skins"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_skins"
+                    android:tooltipText="@string/home_nav_skins" />
+
+                <ImageButton
+                    android:id="@+id/nav_playtime"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_playtime"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_playtime"
+                    android:tooltipText="@string/home_nav_playtime" />
+
+                <ImageButton
+                    android:id="@+id/nav_controls"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_controls"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_controls"
+                    android:tooltipText="@string/home_nav_controls" />
+
+                <ImageButton
+                    android:id="@+id/nav_logs"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_logs"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_dock_logs"
+                    android:tooltipText="@string/home_nav_logs" />
+                    </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+
+    <!-- ══════════════ RIGHT: TOP BAR + CONTENT ══════════════ -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- Hidden while a focus screen (profile editor) is open, see MainMenuMotion.topBar -->
+        <LinearLayout
+            android:id="@+id/cs_top_bar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@android:color/transparent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <LinearLayout
+                android:id="@+id/brand_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="@string/brand_short_name"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.32"
+                    android:text="@string/brand_by_studio"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="7sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+        <!-- CS Friends notifications (invites, requests, messages). The badge shows unread count -->
+        <FrameLayout
+            android:id="@+id/friends_bell"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_icon_button_home"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/friends_notifications">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_friends_bell" />
+            <TextView
+                android:id="@+id/friends_bell_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="16dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="2dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/bg_friends_badge"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minWidth="16dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="3"
+                tools:visibility="visible" />
+        </FrameLayout>
+
+        <!-- Account selector (existing AccountSpinner, restyled) -->
+        <com.kdt.mcgui.AccountSpinner
+            android:id="@+id/account_spinner"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_account_pill"
+            android:dropDownVerticalOffset="40dp"
+            android:minWidth="@dimen/top_account_min_width"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:popupBackground="@drawable/bg_popup_rounded"
+            tools:ignore="RtlSymmetry" />
+
+        <!-- Official partners list -->
+        <ImageButton
+            android:id="@+id/partners_button"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_icon_button_home"
+            android:contentDescription="@string/partners_title"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_partners"
+            android:tooltipText="@string/partners_title" />
+
+        <!-- Contextual help: opens the tutorial of the visible screen (TutorialManager) -->
+        <ImageButton
+            android:id="@+id/help_button"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_icon_button_home"
+            android:contentDescription="@string/tut_help_button"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_tut_help"
+            android:tooltipText="@string/tut_help_button" />
+
+        <!-- Settings: always the last button, top-right corner on every device -->
+        <ImageButton
+            android:id="@+id/setting_button"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_icon_button_home"
+            android:contentDescription="@string/home_settings"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_px_sliders"
+            android:tooltipText="@string/home_settings" />
+        </LinearLayout>
+
+        <!-- ══════════════ CONTENT ══════════════ -->
+        <com.kdt.mcgui.ProgressLayout
+            android:id="@+id/progress_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginTop="4dp"
+            android:elevation="8dp"
+            android:visibility="gone" />
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/container_fragment"
+            android:name="com.craftstudio.cslauncher.fragments.MainMenuFragment"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+</LinearLayout>
