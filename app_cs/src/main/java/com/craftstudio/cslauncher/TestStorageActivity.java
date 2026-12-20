@@ -97,6 +97,10 @@ public class TestStorageActivity extends Activity {
         AsyncAssetManager.unpackSingleFiles(this);
 
         Intent intent =  new Intent(this, LauncherActivity.class);
+        if (getIntent() != null && getIntent().getData() != null) {
+            intent.setData(getIntent().getData());
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        }
         // Profile shortcut: hand the profile over and land on the running launcher if there is one
         String profile = com.craftstudio.cslauncher.utils.ProfileShortcuts.profileFrom(getIntent());
         if (profile != null) {

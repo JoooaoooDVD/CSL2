@@ -415,4 +415,9 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     public SurfaceProvider getSurfaceProvider() {
         return mSurfaceProvider;
     }
+
+    /** Returns the dedicated game render surface (SurfaceView or TextureView) with no touch controls attached. */
+    public View getRenderSurfaceView() {
+        return mSurface;
+    }
 }

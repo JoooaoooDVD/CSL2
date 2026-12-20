@@ -94,6 +94,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public static final String INTENT_LAUNCH_VERSION = "intent_version";
     public static final String INTENT_LAUNCH_CLASSPATH = "intent_classpath";
     public static final String INTENT_LAUNCH_ACCOUNT = "intent_account_file";
+    private static final int REQ_RECORDER_PROJECTION = 0x5C60;
+    private static final int REQ_RECORDER_MIC = 0x5C61;
+    private String[] mIngameMenuLabels;
+    private final com.craftstudio.cslauncher.record.CleanRecorderService.StateListener mRecorderListener =
+            (recording, paused) -> updateRecorderMenuLabel(recording);
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
@@ -310,8 +315,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             brandLaunchScreen(version);
 
             // Menu
+            mIngameMenuLabels = getResources().getStringArray(R.array.menu_ingame);
             gameActionArrayAdapter = new GameMenuAdapter(this,
-                    getResources().getStringArray(R.array.menu_ingame), GameMenuAdapter.INGAME_ICONS);
+                    mIngameMenuLabels, GameMenuAdapter.INGAME_ICONS);
+            com.craftstudio.cslauncher.record.CleanRecorderService.setListener(mRecorderListener);
+            updateRecorderMenuLabel(com.craftstudio.cslauncher.record.CleanRecorderService.isRecording());
             mGameSubtitle = (instance != null && instance.name != null && !instance.name.trim().isEmpty()
                     ? instance.name.trim() + "  \u2022  " : "") + (version == null ? "" : version);
             setDrawerHeader(false);
@@ -325,6 +333,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 4: openCustomControls(); break;
                      case 5: openResourceBrowser(); break;
                      case 6: openVirtualLan(); break;
+                     case 7: toggleCleanRecording(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -435,7 +444,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onDestroy() {
         com.craftstudio.cslauncher.friends.FriendsClient.get().removeListener(mFriendsListener);
+        com.craftstudio.cslauncher.record.CleanRecorderService.setListener(null);
         if (isFinishing()) {
+            com.craftstudio.cslauncher.record.CleanRecorderService.stop(this);
             com.craftstudio.cslauncher.stats.PlayTimeTracker.endSession();
             com.craftstudio.cslauncher.discord.DiscordPresenceManager.getInstance(this).onGameExiting();
         }
@@ -474,6 +485,18 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (com.craftstudio.cslauncher.friends.ui.FriendsPanel.onActivityResult(requestCode, resultCode, data)) return;
+
+        if (requestCode == REQ_RECORDER_PROJECTION) {
+            if (launcherGLView != null) {
+                com.craftstudio.cslauncher.record.CleanRecorderService.setTargetView(launcherGLView.getRenderSurfaceView());
+            }
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                com.craftstudio.cslauncher.record.CleanRecorderService.startWithProjection(this, resultCode, data);
+            } else {
+                com.craftstudio.cslauncher.record.CleanRecorderService.startVideoOnly(this);
+            }
+            return;
+        }
 
         if (requestCode == 1 && resultCode == Activity.RESULT_OK) {
             // Reload PREF_DEFAULTCTRL_PATH
@@ -615,6 +638,52 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     /** In-game "Browse Resources" popup (Modrinth resource packs / shaders for the running profile). */
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_RECORDER_MIC) {
+            requestRecorderProjection();
+        }
+    }
+
+    private void updateRecorderMenuLabel(boolean recording) {
+        if (mIngameMenuLabels == null || mIngameMenuLabels.length <= 7 || gameActionArrayAdapter == null) return;
+        mIngameMenuLabels[7] = getString(recording ? R.string.rec_menu_stop : R.string.rec_menu_entry);
+        gameActionArrayAdapter.notifyDataSetChanged();
+    }
+
+    private void toggleCleanRecording() {
+        if (com.craftstudio.cslauncher.record.CleanRecorderService.isRecording()) {
+            com.craftstudio.cslauncher.record.CleanRecorderService.stop(this);
+            return;
+        }
+        if (launcherGLView == null || launcherGLView.getRenderSurfaceView() == null) {
+            Toast.makeText(this, getString(R.string.rec_failed_fmt, "game surface not ready"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        com.craftstudio.cslauncher.record.CleanRecorderService.setTargetView(launcherGLView.getRenderSurfaceView());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORDER_MIC);
+            return;
+        }
+        requestRecorderProjection();
+    }
+
+    private void requestRecorderProjection() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                android.media.projection.MediaProjectionManager mpm =
+                        (android.media.projection.MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                if (mpm != null) {
+                    startActivityForResult(mpm.createScreenCaptureIntent(), REQ_RECORDER_PROJECTION);
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+        com.craftstudio.cslauncher.record.CleanRecorderService.startVideoOnly(this);
+    }
+
     private void openResourceBrowser() {
         if (instance == null) {
             Toast.makeText(this, R.string.rb_state_profile_title, Toast.LENGTH_LONG).show();

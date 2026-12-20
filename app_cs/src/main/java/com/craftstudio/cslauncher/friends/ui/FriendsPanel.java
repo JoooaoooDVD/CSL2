@@ -222,17 +222,27 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         names.addView(name);
         names.addView(dim("@" + CsAccount.username()));
         top.addView(names);
-        // Friend code pill — tap to copy
+        // Numeric Friend ID pill — tap to copy
+        final String numId = com.craftstudio.cslauncher.friends.FriendLinks.numericId(CsAccount.code());
         TextView code = new TextView(mCtx);
-        code.setText(mCtx.getString(R.string.friends_code) + "  " + CsAccount.code());
+        code.setText(mCtx.getString(R.string.friends_id_label) + "  " + numId);
         code.setTextColor(color(R.color.vl_code));
         code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         code.setBackgroundResource(R.drawable.bg_vl_code);
         code.setPadding(dp(12), dp(8), dp(12), dp(8));
-        code.setOnClickListener(v -> copy(CsAccount.code(), R.string.friends_code_copied));
+        code.setOnClickListener(v -> copy(numId, R.string.friends_id_copied));
         top.addView(code);
         card.addView(top);
+        LinearLayout actionRow = hrow();
+        actionRow.addView(button(mCtx.getString(R.string.global_chat_title), R.drawable.bg_vl_btn_primary, v -> GlobalChatDialog.show(mHost.activity())));
+        actionRow.addView(gap());
+        actionRow.addView(button(mCtx.getString(R.string.friends_share_link), R.drawable.bg_vl_btn_ghost, v -> {
+            String msg = com.craftstudio.cslauncher.friends.FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
+            try { com.craftstudio.cslauncher.friends.FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
+            catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
+        }));
+        card.addView(actionRow);
         if (!mHost.inGame()) {
             LinearLayout row = hrow();
             row.addView(button(mCtx.getString(R.string.friends_change_password), R.drawable.bg_vl_btn_ghost, v -> AccountDialog.showChangePassword(mHost.activity())));
@@ -292,6 +302,14 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 TextView copyBtn = button(mCtx.getString(R.string.host_copy_ip), R.drawable.bg_vl_btn_primary, v -> copy(p.address(), R.string.friends_address_copied));
                 copyBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
                 copyRow.addView(copyBtn);
+                copyRow.addView(gap());
+                TextView shareLinkBtn = button(mCtx.getString(R.string.friends_share_link), R.drawable.bg_vl_btn_ghost, v -> {
+                    String msg = com.craftstudio.cslauncher.friends.FriendLinks.worldShareText(p.address() == null ? "" : p.address(), null);
+                    try { com.craftstudio.cslauncher.friends.FriendLinks.shareText(mCtx, "Share World Link", msg); }
+                    catch (Throwable t) { copy(msg, R.string.friends_address_copied); }
+                });
+                shareLinkBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
+                copyRow.addView(shareLinkBtn);
                 copyRow.addView(gap());
                 TextView inviteBtn = button(mCtx.getString(R.string.friends_invite_all), R.drawable.bg_friends_btn_join, v -> inviteAll());
                 inviteBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
@@ -689,7 +707,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         LinearLayout row = hrow();
         row.setPadding(0, dp(2), 0, dp(8));
         EditText field = new EditText(mCtx);
-        field.setHint(R.string.friends_add_hint);
+        field.setHint(R.string.friends_add_hint_v2);
         field.setSingleLine(true);
         field.setBackgroundResource(R.drawable.bg_vl_field);
         field.setTextColor(color(R.color.vl_text));
@@ -697,7 +715,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         field.setPadding(dp(14), 0, dp(14), 0);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         field.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
         row.addView(field);
         row.addView(gap());

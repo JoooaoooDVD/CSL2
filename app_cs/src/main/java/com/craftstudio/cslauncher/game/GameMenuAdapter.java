@@ -34,6 +34,7 @@ public class GameMenuAdapter extends ArrayAdapter<String> {
             R.drawable.ic_gm_gamepad,   // Custom controls
             R.drawable.ic_gm_package,   // Browse resources
             R.drawable.ic_gm_lan,       // CS Friends (e4mc sharing, invites, chat)
+            R.drawable.ic_gm_record,    // Clean in-game recorder (no controls)
     };
 
     /** Icons for R.array.menu_customcontrol, in order */

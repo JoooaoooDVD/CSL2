@@ -110,7 +110,19 @@ public final class FriendsClient {
     private int mWatchers;
     private long mSince;
     @Nullable private volatile String mLastError;
+    private volatile String mLastRegisteredDirCode = "";
+    private final java.util.concurrent.ConcurrentHashMap<String, String> mKnownPlayers = new java.util.concurrent.ConcurrentHashMap<>();
     private final Runnable mTick = this::tick;
+
+    /** Caches numeric Friend ID / username -> canonical Supabase friend code from synced chat/friends. */
+    public void cachePlayer(@Nullable String code, @Nullable String username, @Nullable String name) {
+        if (code == null) return;
+        String c = code.trim().toUpperCase(java.util.Locale.US);
+        if (c.isEmpty()) return;
+        mKnownPlayers.put(FriendLinks.numericId(c), c);
+        if (username != null && !username.trim().isEmpty()) mKnownPlayers.put(username.trim().toLowerCase(java.util.Locale.US), c);
+        if (name != null && !name.trim().isEmpty()) mKnownPlayers.put(name.trim().toLowerCase(java.util.Locale.US), c);
+    }
 
     private FriendsClient() {}
 
@@ -269,6 +281,7 @@ public final class FriendsClient {
                 if (fs != null) {
                     mLastError = null;
                     apply(fs);
+                    registerDirectoryIfNeeded(token, CsAccount.code());
                 } else {
                     mLastError = fe;
                     for (Listener l : mListeners) l.onFriendsError(fe == null ? "Offline" : fe);
@@ -542,8 +555,51 @@ public final class FriendsClient {
 
     // --- actions ------------------------------------------------------------------------------
 
-    public void addFriend(@NonNull String code, @Nullable Result cb) {
-        rpc("cs_add_friend", kv("p_code", code.trim().toUpperCase()), cb);
+    private void registerDirectoryIfNeeded(@NonNull String token, @Nullable String code) {
+        if (code == null) return;
+        String clean = code.trim().toUpperCase(java.util.Locale.US);
+        if (clean.isEmpty() || clean.equals(mLastRegisteredDirCode)) return;
+        mLastRegisteredDirCode = clean;
+        mIo.execute(() -> {
+            if (FriendLinks.register(token) == null) mLastRegisteredDirCode = "";
+        });
+    }
+
+    public void addFriend(@NonNull String rawInput, @Nullable Result cb) {
+        final String token = CsAccount.token();
+        if (token == null) { if (cb != null) mMain.post(() -> cb.done("Sign in first")); return; }
+        final String query = FriendLinks.extractFriendQuery(rawInput);
+        if (query.isEmpty()) { if (cb != null) mMain.post(() -> cb.done("Enter a numeric Friend ID, @username, or link")); return; }
+        mIo.execute(() -> {
+            String targetCode;
+            if (FriendLinks.isLegacyCode(query)) {
+                targetCode = query.toUpperCase(java.util.Locale.US);
+            } else {
+                FriendLinks.DirEntry entry = FriendLinks.lookup(query);
+                targetCode = entry != null ? entry.code : mKnownPlayers.get(query);
+                if (targetCode == null) targetCode = mKnownPlayers.get(query.toLowerCase(java.util.Locale.US));
+                if (targetCode == null) {
+                    String err = FriendLinks.isNumericId(query)
+                            ? "No player found for Friend ID " + query + " yet. Ask them to open CS Launcher once."
+                            : "No player found for @" + query + " yet. Ask them to open CS Launcher once or share their link.";
+                    if (cb != null) mMain.post(() -> cb.done(err));
+                    return;
+                }
+            }
+            String err = null;
+            try {
+                JSONObject args = kv("p_code", targetCode.toUpperCase(java.util.Locale.US));
+                args.put("p_token", token);
+                FriendsApi.call("cs_add_friend", args);
+            } catch (IOException | JSONException e) {
+                err = e.getMessage();
+            }
+            final String fe = err;
+            mMain.post(() -> {
+                if (fe == null) refreshNow();
+                if (cb != null) cb.done(fe);
+            });
+        });
     }
 
     public void respond(@NonNull String otherId, boolean accept, @Nullable Result cb) {

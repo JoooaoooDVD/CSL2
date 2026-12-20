@@ -29,6 +29,7 @@
         <item>@string/mcl_option_customcontrol</item>
         <item>@string/rb_menu_entry</item>
         <item>@string/friends_menu_entry</item>
+        <item>@string/rec_menu_entry</item>
     </string-array>
 
     <string-array name="download_source_names">

@@ -2,10 +2,28 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- App name part -->
     <string name="app_short_name">CS Launcher Plus</string>
-    <!-- Branding: CS Launcher Plus 1.6 by CRAFT STUDIO -->
-    <string name="brand_full_name">CS LAUNCHER PLUS 1.6</string>
+    <!-- Branding: CS Launcher Plus 1.7 by CRAFT STUDIO -->
+    <string name="brand_full_name">CS LAUNCHER PLUS 1.7</string>
     <string name="brand_short_name">CS LAUNCHER PLUS</string>
-    <string name="brand_version">1.6</string>
+    <string name="brand_version">1.7</string>
+    <string name="rec_menu_entry">Record (Clean)</string>
+    <string name="rec_menu_stop">Stop Recording</string>
+    <string name="global_chat_title">Global Chat</string>
+    <string name="friends_share_link">Share Link</string>
+    <string name="friends_id_label">ID</string>
+    <string name="friends_id_copied">Friend ID copied</string>
+    <string name="friends_add_hint_v2">Friend ID (numbers), @username or link</string>
+    <string name="rec_started">Clean recording started (no controls)</string>
+    <string name="rec_stopped_fmt">Recording saved: %1$s</string>
+    <string name="rec_stopped">Recording saved to Movies/CS Launcher Plus</string>
+    <string name="rec_failed_fmt">Recording failed: %1$s</string>
+    <string name="rec_notif_channel">In-Game Recorder</string>
+    <string name="rec_notif_title">Recording CS Launcher Plus</string>
+    <string name="rec_notif_recording">Clean gameplay (no controls)</string>
+    <string name="rec_notif_paused">Paused</string>
+    <string name="rec_action_pause">Pause</string>
+    <string name="rec_action_resume">Resume</string>
+    <string name="rec_action_stop">Stop</string>
     <string name="brand_team_name">CRAFT STUDIO</string>
     <string name="brand_team_tag">by CRAFT STUDIO</string>
     <string name="brand_tagline">Your Minecraft. Your way.</string>
@@ -52,14 +70,14 @@
     <string name="home_overflow_share_logs">Share logs</string>
     <string name="home_overflow_gamepad">Gamepad mapper</string>
     <string name="home_overflow_about">About</string>
-    <string name="home_about_text">CS Launcher Plus 1.6\nby CRAFT STUDIO\n\nA Minecraft: Java Edition launcher for Android.</string>
+    <string name="home_about_text">CS Launcher Plus 1.7\nby CRAFT STUDIO\n\nA Minecraft: Java Edition launcher for Android.</string>
     <string name="home_servers_soon">Servers are coming soon</string>
     <string name="home_logs_title">Launcher Logs</string>
     <string name="home_logs_empty">No log output yet</string>
     <string name="home_logs_share">Share log</string>
     <string name="home_version_subtitle_fmt">%1$s • %2$s</string>
     <string name="preference_category_about">About</string>
-    <string name="preference_about_title">CS Launcher Plus 1.6</string>
+    <string name="preference_about_title">CS Launcher Plus 1.7</string>
     <string name="preference_about_summary">Developed by CRAFT STUDIO — a Minecraft: Java Edition launcher for Android</string>
 
     <!-- Action bar part -->

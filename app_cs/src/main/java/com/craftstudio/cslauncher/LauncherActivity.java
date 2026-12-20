@@ -448,6 +448,29 @@ public class LauncherActivity extends BaseActivity {
 
     /** A CS Friends notification was tapped: open that friend's chat (or the Friends page). */
     private boolean openChatFromIntent(@Nullable android.content.Intent intent) {
+        if (intent != null && intent.getData() != null) {
+            android.net.Uri uri = intent.getData();
+            String worldAddr = com.craftstudio.cslauncher.friends.FriendLinks.deepLinkWorldFromUri(uri);
+            String friendQuery = com.craftstudio.cslauncher.friends.FriendLinks.deepLinkFriendFromUri(uri);
+            if (worldAddr != null && !worldAddr.isEmpty()) {
+                intent.setData(null);
+                if (!com.craftstudio.cslauncher.about.WelcomePolicy.isAccepted() || !StorageRoot.isSetupDone(this)) return false;
+                mFragmentView.post(() -> com.craftstudio.cslauncher.friends.JoinWorld.joinFriend(this, null, worldAddr, "java", null));
+                return true;
+            }
+            if (friendQuery != null && !friendQuery.isEmpty()) {
+                intent.setData(null);
+                if (!com.craftstudio.cslauncher.about.WelcomePolicy.isAccepted() || !StorageRoot.isSetupDone(this)) return false;
+                mFragmentView.post(() -> {
+                    Tools.swapFragment(this, com.craftstudio.cslauncher.friends.ui.FriendsFragment.class, com.craftstudio.cslauncher.friends.ui.FriendsFragment.TAG, null);
+                    com.craftstudio.cslauncher.friends.FriendsClient.get().addFriend(friendQuery, err -> {
+                        String msg = err == null ? "Friend request sent to " + friendQuery + "!" : err;
+                        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                    });
+                });
+                return true;
+            }
+        }
         if (intent != null && intent.hasExtra(com.craftstudio.cslauncher.friends.FriendsNotifier.EXTRA_JOIN_ADDRESS)) {
             // "Join" on a notification: straight into the friend's world
             String address = intent.getStringExtra(com.craftstudio.cslauncher.friends.FriendsNotifier.EXTRA_JOIN_ADDRESS);
