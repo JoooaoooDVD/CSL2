@@ -68,7 +68,7 @@ public final class CSAnimationEngine {
 
     /** Screen transitions move a short fixed distance instead of a full screen width:
      *  less pixel travel per frame = smoother on low-end phones, and it reads as "depth". */
-    private static final float SCREEN_SHIFT_DP = 28f;
+    private static final float SCREEN_SHIFT_DP = 24f;
     private static final float POPUP_RISE_DP = 14f;
     private static final float SMALL_RISE_DP = 6f;
 
@@ -189,22 +189,36 @@ public final class CSAnimationEngine {
         return set;
     }
 
-    /** Forward: the old screen fades out fast - no lag, no wasted frames */
+    /** Forward: the old screen drifts gently left and fades out smoothly */
     @NonNull
     public static androidx.transition.Transition makeFragmentForwardExit() {
+        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
+        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
+        ShortSlideX slide = new ShortSlideX(-SCREEN_SHIFT_DP * 0.45f);
+        slide.setDuration(180L);
+        slide.setInterpolator(EXIT);
         androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.OUT);
-        fade.setDuration(110L);
+        fade.setDuration(150L);
         fade.setInterpolator(EXIT);
-        return fade;
+        set.addTransition(slide);
+        set.addTransition(fade);
+        return set;
     }
 
-    /** Back: the screen underneath reappears with a soft fade */
+    /** Back: the screen underneath glides back from depth and fades in */
     @NonNull
     public static androidx.transition.Transition makeFragmentBackEnter() {
+        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
+        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
+        ShortSlideX slide = new ShortSlideX(-SCREEN_SHIFT_DP * 0.45f);
+        slide.setDuration(240L);
+        slide.setInterpolator(ENTER);
         androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.IN);
-        fade.setDuration(DURATION_FAST + 60L);
+        fade.setDuration(180L);
         fade.setInterpolator(STANDARD);
-        return fade;
+        set.addTransition(slide);
+        set.addTransition(fade);
+        return set;
     }
 
     /** Back: the top screen slips back toward the end edge and fades */

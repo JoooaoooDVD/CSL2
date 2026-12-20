@@ -74,6 +74,25 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- Sleek segmented pill tab bar (Friends / Global Chat / Requests / Host) -->
+    <HorizontalScrollView
+        android:id="@+id/fp_tab_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:scrollbars="none"
+        android:overScrollMode="never"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/fp_tab_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="3dp" />
+    </HorizontalScrollView>
+
     <ScrollView
         android:id="@+id/fp_scroll"
         android:layout_width="match_parent"

@@ -4,7 +4,12 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -15,7 +20,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,57 +33,107 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 
 import com.craftstudio.cslauncher.R;
+import com.craftstudio.cslauncher.authenticator.accounts.Account;
+import com.craftstudio.cslauncher.authenticator.accounts.Accounts;
 import com.craftstudio.cslauncher.e4mc.CsRelayNative;
 import com.craftstudio.cslauncher.e4mc.E4mcPublisher;
 import com.craftstudio.cslauncher.e4mc.HostSettings;
+import com.craftstudio.cslauncher.friends.AvatarLoader;
 import com.craftstudio.cslauncher.friends.CsAccount;
+import com.craftstudio.cslauncher.friends.FriendLinks;
 import com.craftstudio.cslauncher.friends.FriendsClient;
+import com.craftstudio.cslauncher.friends.GlobalChatApi;
 import com.craftstudio.cslauncher.friends.JoinWorld;
+import com.craftstudio.cslauncher.friends.RemoteSkins;
+import com.craftstudio.cslauncher.utils.CSAnimationEngine;
 import com.craftstudio.cslauncher.utils.motion.Motion;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * The CS Friends panel: account, world sharing (e4mc), invites, requests, friends and chat.
- * Hosted by {@link FriendsFragment} (launcher) and {@link FriendsPopup} (Java game process).
+ * Redesigned CS Friends Hub for CS Launcher Plus 1.7.
+ *
+ * <p>Dark obsidian glass aesthetic with smooth mobile-friendly animations, segmented pill tabs
+ * (Friends · Global Chat · Requests · Host), real rounded Minecraft player heads everywhere
+ * (via {@link AvatarLoader}), integrated Global Chat with free {@code PLUS} badge, numeric
+ * 8-digit Friend IDs, {@code go.craftstudios.site} short links, and live world hosting controls.</p>
  */
-public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher.Listener, com.craftstudio.cslauncher.friends.RemoteSkins.HeadListener {
+public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher.Listener, RemoteSkins.HeadListener {
 
     public interface Host {
         @NonNull Activity activity();
-        /** True inside the running Java game (sharing controls live, Join disabled). */
         boolean inGame();
         void onCloseRequested();
     }
 
-    private final View mRoot;
-    private final Host mHost;
-    private final Context mCtx;
-    private final LinearLayout mContent;
-    private final ScrollView mScroll;
-    private final View mBack, mClose, mComposer;
-    private final TextView mTitle, mSubtitle, mSend;
-    private final EditText mInput;
-    private final FriendsClient mClient = FriendsClient.get();
-    @Nullable private String mChatWith, mChatName;
-    private boolean mShown, mBusy;
-    private int mLastChatCount = -1;
-    private final View mReplyBar, mAttach;
-    private final TextView mReplyTitle, mReplyBody;
-    @Nullable private FriendsClient.Message mReplyTo;
-    private boolean mSendingPhoto;
+    private static final int TAB_FRIENDS = 0;
+    private static final int TAB_GLOBAL = 1;
+    private static final int TAB_REQUESTS = 2;
+    private static final int TAB_HOST = 3;
+    private static final long GLOBAL_REFRESH_MS = 4000L;
+
     /** Photo picker result code (activities forward their onActivityResult here). */
     public static final int REQ_PHOTO = 0x5C50;
     @Nullable private static java.lang.ref.WeakReference<FriendsPanel> sActive;
+
+    private final View mRoot;
+    private final Host mHost;
+    private final Context mCtx;
     private final float mDp;
+
+    private final LinearLayout mContent;
+    private final ScrollView mScroll;
+    private final View mTabScroll;
+    private final LinearLayout mTabBar;
+    private final View mBack, mClose, mComposer;
+    private final TextView mTitle, mSubtitle, mSend;
+    private final EditText mInput;
+    private final View mReplyBar, mAttach;
+    private final TextView mReplyTitle, mReplyBody;
+
+    private final FriendsClient mClient = FriendsClient.get();
+    private final Handler mMain = new Handler(Looper.getMainLooper());
+    private final ExecutorService mGlobalIo = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "cs-fp-global");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private int mTab = TAB_FRIENDS;
+    @Nullable private String mChatWith, mChatName;
+    private boolean mShown, mBusy, mSendingPhoto, mGlobalSending, mGlobalLoading;
+    private int mLastChatCount = -1;
+    private long mLastGlobalMsgId = -1L;
+    private boolean mAnimateNextRender = true;
+    @Nullable private String mGlobalError;
+    @NonNull private List<GlobalChatApi.Message> mGlobalMessages = Collections.emptyList();
+    @Nullable private FriendsClient.Message mReplyTo;
+    @Nullable private GlobalChatApi.Message mGlobalReplyTo;
+
+    private final Runnable mGlobalPoll = new Runnable() {
+        @Override
+        public void run() {
+            if (!mShown || mTab != TAB_GLOBAL || mChatWith != null) return;
+            fetchGlobalMessages(false);
+            mMain.postDelayed(this, GLOBAL_REFRESH_MS);
+        }
+    };
 
     public FriendsPanel(@NonNull View root, @NonNull Host host) {
         mRoot = root;
         mHost = host;
         mCtx = root.getContext();
         mDp = mCtx.getResources().getDisplayMetrics().density;
+
         mContent = root.findViewById(R.id.fp_content);
         mScroll = root.findViewById(R.id.fp_scroll);
+        mTabScroll = root.findViewById(R.id.fp_tab_scroll);
+        mTabBar = root.findViewById(R.id.fp_tab_bar);
         mBack = root.findViewById(R.id.fp_back);
         mClose = root.findViewById(R.id.fp_close);
         mComposer = root.findViewById(R.id.fp_composer);
@@ -87,32 +141,62 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mSubtitle = root.findViewById(R.id.fp_subtitle);
         mSend = root.findViewById(R.id.fp_send);
         mInput = root.findViewById(R.id.fp_input);
-        mBack.setOnClickListener(v -> closeChat());
-        mClose.setOnClickListener(v -> host.onCloseRequested());
-        root.findViewById(R.id.fp_refresh).setOnClickListener(v -> {
-            v.animate().rotationBy(360f).setDuration(500).setInterpolator(Motion.STANDARD).start();
-            mClient.refreshNow();
-            render();
-        });
         mReplyBar = root.findViewById(R.id.fp_reply_bar);
         mReplyTitle = root.findViewById(R.id.fp_reply_title);
         mReplyBody = root.findViewById(R.id.fp_reply_body);
         mAttach = root.findViewById(R.id.fp_attach);
-        root.findViewById(R.id.fp_reply_close).setOnClickListener(v -> setReply(null));
+
+        // Style shared chrome for the dark glass hub
+        if (mTabBar != null) {
+            mTabBar.setBackground(glassBox("#11151E", "#232B3D", 14));
+        }
+        styleComposerChrome();
+
+        mBack.setOnClickListener(v -> closeChat());
+        mClose.setOnClickListener(v -> host.onCloseRequested());
+        View refreshBtn = root.findViewById(R.id.fp_refresh);
+        if (refreshBtn != null) {
+            CSAnimationEngine.attachPressFeedback(refreshBtn);
+            refreshBtn.setOnClickListener(v -> {
+                v.animate().rotationBy(360f).setDuration(480).setInterpolator(Motion.STANDARD).start();
+                if (mTab == TAB_GLOBAL && mChatWith == null) {
+                    fetchGlobalMessages(true);
+                } else {
+                    mClient.refreshNow();
+                    render();
+                }
+            });
+        }
+        CSAnimationEngine.attachPressFeedback(mBack);
+        CSAnimationEngine.attachPressFeedback(mClose);
+        CSAnimationEngine.attachPressFeedback(mAttach);
+        CSAnimationEngine.attachPressFeedback(mSend);
+
+        root.findViewById(R.id.fp_reply_close).setOnClickListener(v -> {
+            if (mTab == TAB_GLOBAL && mChatWith == null) setGlobalReply(null);
+            else setReply(null);
+        });
         mAttach.setOnClickListener(v -> showAttachMenu());
-        mSend.setOnClickListener(v -> sendChat());
+        mSend.setOnClickListener(v -> onSendClicked());
         mInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEND || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
-                sendChat();
+            if (actionId == EditorInfo.IME_ACTION_SEND
+                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                onSendClicked();
                 return true;
             }
             return false;
         });
     }
 
+    private void styleComposerChrome() {
+        mInput.setBackground(glassBox("#141925", "#2B354B", 14));
+        mSend.setBackground(glassBox("#F1F5F9", "#FFFFFF", 14));
+        mSend.setTextColor(Color.parseColor("#0B0E14"));
+        mReplyBar.setBackground(glassBox("#162133", "#2A4266", 12));
+    }
+
     public void showCloseButton() { mClose.setVisibility(View.VISIBLE); }
 
-    /** Opens the conversation with a friend as soon as the snapshot knows them. */
     public void openChat(@NonNull String friendId) {
         FriendsClient.Friend f = mClient.snapshot().friend(friendId);
         openChat(friendId, f == null ? mCtx.getString(R.string.friends_chat) : f.name);
@@ -123,141 +207,745 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mShown = true;
         mClient.addListener(this);
         E4mcPublisher.get().addListener(this);
-        com.craftstudio.cslauncher.friends.RemoteSkins.addHeadListener(this);
+        RemoteSkins.addHeadListener(this);
         if (mChatWith != null) mClient.setFast(true);
         com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(mChatWith);
+        mAnimateNextRender = true;
         render();
+        syncGlobalPolling();
     }
 
     public void onHide() {
         if (!mShown) return;
         mShown = false;
+        mMain.removeCallbacks(mGlobalPoll);
         mClient.setFast(false);
         mClient.removeListener(this);
         E4mcPublisher.get().removeListener(this);
         com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(null);
-        com.craftstudio.cslauncher.friends.RemoteSkins.removeHeadListener(this);
+        RemoteSkins.removeHeadListener(this);
     }
 
-    /** True when the back press was consumed (chat → list). */
     public boolean onBackPressed() {
         if (mChatWith != null) { closeChat(); return true; }
+        if (mTab != TAB_FRIENDS) { switchTab(TAB_FRIENDS); return true; }
         return false;
     }
 
-    @Override public void onFriendsChanged(@NonNull FriendsClient.Snapshot snapshot) { render(); }
-    @Override public void onFriendsError(@NonNull String message) { mSubtitle.setText(message); }
-    @Override public void onE4mcChanged() { if (mChatWith == null) render(); }
-    @Override public void onHeadsChanged() { if (mChatWith == null) render(); }
-
-    /** The player's head icon (launcher skin shared through CS Friends), Steve until known. */
-    private ImageView headView(@Nullable String name, int sizeDp) {
-        ImageView iv = new ImageView(mCtx);
-        android.graphics.Bitmap b = com.craftstudio.cslauncher.friends.RemoteSkins.head(name);
-        if (b != null) iv.setImageBitmap(b); else iv.setImageResource(R.drawable.ic_default_head);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp));
-        lp.rightMargin = dp(10);
-        iv.setLayoutParams(lp);
-        return iv;
-    }
-
-    // ------------------------------------------------------------------ rendering
-
-    private void render() {
-        if (mChatWith != null) { renderChat(); return; }
-        mTitle.setText(R.string.friends_title);
-        mSubtitle.setText(mClient.lastError() == null ? mCtx.getString(R.string.friends_subtitle) : mCtx.getString(R.string.friends_offline_hint));
-        mBack.setVisibility(View.GONE);
-        mComposer.setVisibility(View.GONE);
-        int scrollY = mScroll.getScrollY();
-        mContent.removeAllViews();
-        renderAccount();
-        if (!CsAccount.isSignedIn()) return;
-        renderSharing();
-        FriendsClient.Snapshot s = mClient.snapshot();
-        renderInvites();
-        renderRequests(s);
-        renderAddFriend();
-        renderFriends(s);
-        mScroll.post(() -> mScroll.scrollTo(0, scrollY));
-    }
-
-    private void renderAccount() {
-        LinearLayout card = card();
-        if (!CsAccount.isSignedIn()) {
-            card.addView(heading(mCtx.getString(R.string.friends_account_title)));
-            card.addView(body(mCtx.getString(mHost.inGame() ? R.string.friends_sign_in_game : R.string.friends_account_hint)));
-            if (!mHost.inGame()) {
-                LinearLayout row = hrow();
-                TextView signIn = button(mCtx.getString(R.string.friends_sign_in), R.drawable.bg_vl_btn_primary, v -> AccountDialog.show(mHost.activity(), false, this::render));
-                TextView create = button(mCtx.getString(R.string.friends_create_account), R.drawable.bg_vl_btn_ghost, v -> AccountDialog.show(mHost.activity(), true, this::render));
-                // Two equal columns: the labels never clip on narrow panels (the ghost button used to)
-                for (TextView b : new TextView[]{signIn, create}) {
-                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(40), 1f);
-                    b.setLayoutParams(blp);
-                    b.setPadding(dp(8), 0, dp(8), 0);
-                    b.setMaxLines(1);
-                    b.setEllipsize(TextUtils.TruncateAt.END);
-                    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-                }
-                row.addView(signIn);
-                row.addView(gap());
-                row.addView(create);
-                card.addView(row);
-            }
-            mContent.addView(card);
+    @Override public void onFriendsChanged(@NonNull FriendsClient.Snapshot snapshot) {
+        if (mTab == TAB_GLOBAL && mChatWith == null) {
+            renderTabs();
             return;
         }
+        render();
+    }
+    @Override public void onFriendsError(@NonNull String message) {
+        if (mTab != TAB_GLOBAL) mSubtitle.setText(message);
+    }
+    @Override public void onE4mcChanged() {
+        if (mChatWith == null) {
+            if (mTab == TAB_HOST) render();
+            else renderTabs();
+        }
+    }
+    @Override public void onHeadsChanged() {
+        if (mChatWith == null && mTab != TAB_HOST) render();
+    }
+
+    // ------------------------------------------------------------------ tabs
+
+    private void switchTab(int target) {
+        if (mTab == target && mChatWith == null) return;
+        boolean forward = target >= mTab;
+        mTab = target;
+        if (mChatWith != null) {
+            mChatWith = null;
+            com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(null);
+            mClient.setFast(false);
+        }
+        setReply(null);
+        setGlobalReply(null);
+        hideKeyboard(mInput);
+        mAnimateNextRender = true;
+        render();
+        if (Motion.content(mRoot)) {
+            mContent.animate().cancel();
+            mContent.setAlpha(0f);
+            mContent.setTranslationX(dp(forward ? 20 : -20));
+            mContent.animate().alpha(1f).translationX(0f)
+                    .setDuration(Motion.MEDIUM).setInterpolator(Motion.ENTER).start();
+        }
+        syncGlobalPolling();
+    }
+
+    private void syncGlobalPolling() {
+        mMain.removeCallbacks(mGlobalPoll);
+        if (mShown && mTab == TAB_GLOBAL && mChatWith == null) {
+            mMain.post(mGlobalPoll);
+        }
+    }
+
+    private void renderTabs() {
+        if (mTabBar == null || mTabScroll == null) return;
+        if (mChatWith != null || !CsAccount.isSignedIn()) {
+            mTabScroll.setVisibility(View.GONE);
+            return;
+        }
+        mTabScroll.setVisibility(View.VISIBLE);
+        mTabBar.removeAllViews();
+
+        FriendsClient.Snapshot s = mClient.snapshot();
+        int pendingCount = mClient.openInvites().size();
+        for (FriendsClient.Request r : s.requests) if (r.incoming) pendingCount++;
+        boolean hostLive = E4mcPublisher.get().isPublished();
+
+        mTabBar.addView(tabPill(TAB_FRIENDS, "Friends", s.friends.size(), false, "#34D399"));
+        mTabBar.addView(tabGap());
+        mTabBar.addView(tabPill(TAB_GLOBAL, "Global", 0, false, "#38BDF8"));
+        mTabBar.addView(tabGap());
+        mTabBar.addView(tabPill(TAB_REQUESTS, "Requests", pendingCount, pendingCount > 0, "#F59E0B"));
+        mTabBar.addView(tabGap());
+        mTabBar.addView(tabPill(TAB_HOST, "Host", 0, hostLive, "#34D399"));
+    }
+
+    private View tabGap() {
+        View v = new View(mCtx);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(4), 1));
+        return v;
+    }
+
+    private View tabPill(int index, String label, int badgeCount, boolean highlightDot, String dotColor) {
+        boolean active = mTab == index;
+        LinearLayout pill = new LinearLayout(mCtx);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(12), dp(8), dp(12), dp(8));
+        pill.setBackground(active
+                ? glassBox(index == TAB_GLOBAL ? "#12324A" : "#242C3E",
+                           index == TAB_GLOBAL ? "#38BDF8" : "#64748B", 11)
+                : transparentBox());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+        pill.setLayoutParams(lp);
+        CSAnimationEngine.attachPressFeedback(pill);
+
+        if (highlightDot && badgeCount == 0) {
+            View dot = new View(mCtx);
+            GradientDrawable dg = new GradientDrawable();
+            dg.setShape(GradientDrawable.OVAL);
+            dg.setColor(Color.parseColor(dotColor));
+            dot.setBackground(dg);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dlp.rightMargin = dp(6);
+            pill.addView(dot, dlp);
+        }
+
+        TextView tv = new TextView(mCtx);
+        tv.setText(label);
+        tv.setSingleLine(true);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        tv.setTextColor(Color.parseColor(active ? "#F8FAFC" : "#94A3B8"));
+        pill.addView(tv);
+
+        if (index == TAB_GLOBAL && active) {
+            pill.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        } else if (badgeCount > 0) {
+            pill.addView(miniBadge(String.valueOf(badgeCount),
+                    highlightDot ? "#78350F" : "#1E2534",
+                    highlightDot ? "#F59E0B" : "#334155",
+                    highlightDot ? "#FEF3C7" : "#CBD5E1"));
+        }
+
+        pill.setOnClickListener(v -> {
+            Motion.bounce(v);
+            switchTab(index);
+        });
+        return pill;
+    }
+
+    // ------------------------------------------------------------------ rendering router
+
+    private void render() {
+        if (mChatWith != null) {
+            renderTabs();
+            renderChat();
+            return;
+        }
+        renderTabs();
+        mBack.setVisibility(View.GONE);
+
+        if (!CsAccount.isSignedIn()) {
+            mTitle.setText(R.string.friends_title);
+            mSubtitle.setText(mCtx.getString(R.string.friends_subtitle));
+            mComposer.setVisibility(View.GONE);
+            mReplyBar.setVisibility(View.GONE);
+            mContent.removeAllViews();
+            renderSignedOutHero();
+            if (mAnimateNextRender) {
+                mAnimateNextRender = false;
+                Motion.cascadeChildren(mContent, 20, 40, 12);
+            }
+            return;
+        }
+
+        if (mTab == TAB_GLOBAL) {
+            renderGlobalChatTab();
+            return;
+        }
+
+        mComposer.setVisibility(View.GONE);
+        mReplyBar.setVisibility(View.GONE);
+        mTitle.setText(mTab == TAB_FRIENDS ? "CS Friends"
+                : mTab == TAB_REQUESTS ? "Requests & Invites"
+                : "World Host");
+        mSubtitle.setText(mClient.lastError() == null
+                ? (mTab == TAB_FRIENDS ? onlineSummary()
+                    : mTab == TAB_REQUESTS ? "Add friends by ID, @username, or invite link"
+                    : "Share your Minecraft world over CS Relay or e4mc")
+                : mCtx.getString(R.string.friends_offline_hint));
+
+        int scrollY = mScroll.getScrollY();
+        mContent.removeAllViews();
+
+        if (mTab == TAB_FRIENDS) {
+            renderAccountHero();
+            renderAddFriendCard(true);
+            renderFriendsList(mClient.snapshot());
+        } else if (mTab == TAB_REQUESTS) {
+            renderAddFriendCard(false);
+            renderInvites();
+            renderRequests(mClient.snapshot());
+        } else if (mTab == TAB_HOST) {
+            renderSharing();
+        }
+
+        if (mAnimateNextRender) {
+            mAnimateNextRender = false;
+            Motion.cascadeChildren(mContent, 0, 42, 14);
+        } else {
+            mScroll.post(() -> mScroll.scrollTo(0, scrollY));
+        }
+    }
+
+    private String onlineSummary() {
+        List<FriendsClient.Friend> list = mClient.snapshot().friends;
+        int online = 0, hosting = 0;
+        for (FriendsClient.Friend f : list) {
+            if (f.hosting()) hosting++;
+            else if (f.online()) online++;
+        }
+        if (list.isEmpty()) return "CS Launcher Plus 1.7  ·  Shared Friends Network";
+        if (hosting > 0) return (online + hosting) + " online  ·  " + hosting + " hosting world";
+        return online + " of " + list.size() + " online";
+    }
+
+    // ------------------------------------------------------------------ signed out hero
+
+    private void renderSignedOutHero() {
+        LinearLayout card = glassCard("#141925", "#2B364F");
         LinearLayout top = hrow();
-        com.craftstudio.cslauncher.authenticator.accounts.Account me = com.craftstudio.cslauncher.authenticator.accounts.Accounts.getCurrent();
-        android.graphics.Bitmap myFace = me == null ? null : me.getSkinFace();
-        ImageView myHead = headView(null, 36);
-        if (myFace != null) myHead.setImageBitmap(myFace);
-        top.addView(myHead);
-        LinearLayout names = new LinearLayout(mCtx);
-        names.setOrientation(LinearLayout.VERTICAL);
-        names.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView name = heading(CsAccount.displayName().isEmpty() ? CsAccount.username() : CsAccount.displayName());
-        names.addView(name);
-        names.addView(dim("@" + CsAccount.username()));
-        top.addView(names);
-        // Numeric Friend ID pill — tap to copy
-        final String numId = com.craftstudio.cslauncher.friends.FriendLinks.numericId(CsAccount.code());
-        TextView code = new TextView(mCtx);
-        code.setText(mCtx.getString(R.string.friends_id_label) + "  " + numId);
-        code.setTextColor(color(R.color.vl_code));
-        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        code.setBackgroundResource(R.drawable.bg_vl_code);
-        code.setPadding(dp(12), dp(8), dp(12), dp(8));
-        code.setOnClickListener(v -> copy(numId, R.string.friends_id_copied));
-        top.addView(code);
+        top.setPadding(0, 0, 0, dp(4));
+        ImageView steve = roundedAvatar(null, null, 48, false, "#38BDF8");
+        top.addView(steve);
+        LinearLayout info = vcol();
+        LinearLayout titleRow = new LinearLayout(mCtx);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(heading("CS Friends & Global Chat"));
+        titleRow.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        info.addView(titleRow);
+        info.addView(dim("Play with friends, chat globally & share worlds"));
+        top.addView(info);
         card.addView(top);
-        LinearLayout actionRow = hrow();
-        actionRow.addView(button(mCtx.getString(R.string.global_chat_title), R.drawable.bg_vl_btn_primary, v -> GlobalChatDialog.show(mHost.activity())));
-        actionRow.addView(gap());
-        actionRow.addView(button(mCtx.getString(R.string.friends_share_link), R.drawable.bg_vl_btn_ghost, v -> {
-            String msg = com.craftstudio.cslauncher.friends.FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
-            try { com.craftstudio.cslauncher.friends.FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
-            catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
-        }));
-        card.addView(actionRow);
+
+        card.addView(body(mCtx.getString(mHost.inGame() ? R.string.friends_sign_in_game : R.string.friends_account_hint)));
         if (!mHost.inGame()) {
             LinearLayout row = hrow();
-            row.addView(button(mCtx.getString(R.string.friends_change_password), R.drawable.bg_vl_btn_ghost, v -> AccountDialog.showChangePassword(mHost.activity())));
+            TextView signIn = button(mCtx.getString(R.string.friends_sign_in), R.drawable.bg_vl_btn_primary,
+                    v -> AccountDialog.show(mHost.activity(), false, this::render));
+            TextView create = button(mCtx.getString(R.string.friends_create_account), R.drawable.bg_vl_btn_ghost,
+                    v -> AccountDialog.show(mHost.activity(), true, this::render));
+            for (TextView b : new TextView[]{signIn, create}) {
+                b.setLayoutParams(new LinearLayout.LayoutParams(0, dp(42), 1f));
+                b.setPadding(dp(8), 0, dp(8), 0);
+                b.setMaxLines(1);
+                b.setEllipsize(TextUtils.TruncateAt.END);
+            }
+            row.addView(signIn);
             row.addView(gap());
-            row.addView(button(mCtx.getString(R.string.friends_sign_out), R.drawable.bg_vl_btn_ghost, v -> {
-                mClient.signOut();
-                render();
-            }));
+            row.addView(create);
             card.addView(row);
         }
         mContent.addView(card);
     }
 
+    // ------------------------------------------------------------------ account hero
+
+    private void renderAccountHero() {
+        LinearLayout card = gradientCard("#151C2B", "#10141E", "#2C3B56");
+
+        LinearLayout top = new LinearLayout(mCtx);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        Account me = Accounts.getCurrent();
+        String display = CsAccount.displayName().isEmpty() ? CsAccount.username() : CsAccount.displayName();
+        View avatarBox = avatarWithStatusDot(display, CsAccount.username(), me == null ? null : me.getSkinFace(),
+                48, "#34D399", true);
+        top.addView(avatarBox);
+
+        LinearLayout names = vcol();
+        LinearLayout nameRow = new LinearLayout(mCtx);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nameTv = heading(display);
+        nameTv.setMaxLines(1);
+        nameTv.setEllipsize(TextUtils.TruncateAt.END);
+        nameRow.addView(nameTv);
+        nameRow.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        names.addView(nameRow);
+        names.addView(dim("@" + CsAccount.username() + "  ·  Online"));
+        top.addView(names);
+
+        // Numeric 8-digit Friend ID chip
+        final String numId = FriendLinks.numericId(CsAccount.code());
+        TextView idChip = new TextView(mCtx);
+        idChip.setText("ID  " + numId);
+        idChip.setTextColor(Color.parseColor("#E0F2FE"));
+        idChip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        idChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        idChip.setBackground(glassBox("#102438", "#2B567D", 10));
+        idChip.setPadding(dp(11), dp(7), dp(11), dp(7));
+        CSAnimationEngine.attachPressFeedback(idChip);
+        idChip.setOnClickListener(v -> {
+            Motion.bounce(v);
+            copy(numId, R.string.friends_id_copied);
+        });
+        top.addView(idChip);
+        card.addView(top);
+
+        // Sleek quick action pills
+        LinearLayout actionRow = hrow();
+        TextView globalBtn = pillAction("Global Chat", "#0C4A6E", "#38BDF8", "#E0F2FE", v -> switchTab(TAB_GLOBAL));
+        TextView shareBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#F1F5F9", "#FFFFFF", "#0B0E14", v -> {
+            String msg = FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
+            try { FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
+            catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
+        });
+        globalBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(38), 1f));
+        shareBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(38), 1f));
+        actionRow.addView(globalBtn);
+        actionRow.addView(gap());
+        actionRow.addView(shareBtn);
+        card.addView(actionRow);
+
+        if (!mHost.inGame()) {
+            LinearLayout subRow = hrow();
+            TextView pwBtn = pillAction(mCtx.getString(R.string.friends_change_password), "#19202F", "#2D384F", "#CBD5E1",
+                    v -> AccountDialog.showChangePassword(mHost.activity()));
+            TextView outBtn = pillAction(mCtx.getString(R.string.friends_sign_out), "#27181C", "#5B2933", "#FCA5A5", v -> {
+                mClient.signOut();
+                render();
+            });
+            pwBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(34), 1f));
+            outBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(34), 1f));
+            subRow.addView(pwBtn);
+            subRow.addView(gap());
+            subRow.addView(outBtn);
+            card.addView(subRow);
+        }
+        mContent.addView(card);
+    }
+
+    // ------------------------------------------------------------------ add friend card
+
+    private void renderAddFriendCard(boolean compact) {
+        LinearLayout card = glassCard("#131823", "#252E42");
+        if (!compact) {
+            card.addView(heading("Add a Friend"));
+            card.addView(dim("Enter an 8-digit Friend ID, @username, invite link or CS- code"));
+        }
+        LinearLayout row = compact ? new LinearLayout(mCtx) : hrow();
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (compact) row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        EditText field = new EditText(mCtx);
+        field.setHint(R.string.friends_add_hint_v2);
+        field.setSingleLine(true);
+        field.setBackground(glassBox("#0E121B", "#2B364D", 12));
+        field.setTextColor(color(R.color.vl_text));
+        field.setHintTextColor(Color.parseColor("#64748B"));
+        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        field.setPadding(dp(14), 0, dp(14), 0);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        field.setLayoutParams(new LinearLayout.LayoutParams(0, dp(42), 1f));
+        row.addView(field);
+        row.addView(gap());
+
+        TextView add = pillAction(mCtx.getString(R.string.friends_add), "#F1F5F9", "#FFFFFF", "#0B0E14", v -> {
+            String code = field.getText().toString().trim();
+            if (code.isEmpty()) { Motion.shake(field); return; }
+            hideKeyboard(field);
+            Motion.bounce(v);
+            act(() -> mClient.addFriend(code, e -> { done(e); if (e == null) field.setText(""); }));
+        });
+        add.setPadding(dp(16), 0, dp(16), 0);
+        add.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
+        row.addView(add);
+        card.addView(row);
+
+        if (!compact) {
+            LinearLayout shareRow = hrow();
+            TextView shareBtn = pillAction("Share My Friend Link  (go.craftstudios.site)", "#12293D", "#2E6A99", "#BAE6FD", v -> {
+                String msg = FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
+                try { FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
+                catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
+            });
+            shareBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
+            shareRow.addView(shareBtn);
+            card.addView(shareRow);
+        }
+        mContent.addView(card);
+    }
+
+    // ------------------------------------------------------------------ friends list
+
+    private void renderFriendsList(FriendsClient.Snapshot s) {
+        LinearLayout card = glassCard("#121722", "#242C40");
+
+        LinearLayout headerRow = new LinearLayout(mCtx);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView hdr = heading(mCtx.getString(R.string.friends_list));
+        headerRow.addView(hdr);
+        if (!s.friends.isEmpty()) {
+            headerRow.addView(miniBadge(String.valueOf(s.friends.size()), "#1E2534", "#334155", "#CBD5E1"));
+        }
+        card.addView(headerRow);
+
+        if (s.friends.isEmpty()) {
+            card.addView(body(mCtx.getString(R.string.friends_empty)));
+            LinearLayout ctaRow = hrow();
+            TextView openGlobal = pillAction("Say Hi in Global Chat", "#0C4A6E", "#38BDF8", "#E0F2FE", v -> switchTab(TAB_GLOBAL));
+            openGlobal.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+            openGlobal.setPadding(dp(16), 0, dp(16), 0);
+            ctaRow.addView(openGlobal);
+            card.addView(ctaRow);
+            mContent.addView(card);
+            return;
+        }
+
+        // Sort: hosting first, then online, then offline
+        List<FriendsClient.Friend> sorted = new ArrayList<>(s.friends);
+        Collections.sort(sorted, (a, b) -> {
+            int ra = a.hosting() ? 0 : a.online() ? 1 : 2;
+            int rb = b.hosting() ? 0 : b.online() ? 1 : 2;
+            if (ra != rb) return Integer.compare(ra, rb);
+            return a.name.compareToIgnoreCase(b.name);
+        });
+
+        E4mcPublisher p = E4mcPublisher.get();
+        boolean hosting = mHost.inGame() && p.isPublished();
+
+        for (FriendsClient.Friend f : sorted) {
+            LinearLayout row = new LinearLayout(mCtx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(glassBox(f.hosting() ? "#132333" : "#181E2C",
+                                       f.hosting() ? "#2E6A99" : "#273145", 13));
+            row.setPadding(dp(10), dp(9), dp(10), dp(9));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(8);
+            row.setLayoutParams(rlp);
+            CSAnimationEngine.attachPressFeedback(row);
+
+            String dotHex = f.hosting() ? "#38BDF8" : f.online() ? "#34D399" : "#475569";
+            row.addView(avatarWithStatusDot(f.name, f.name, null, 42, dotHex, false));
+
+            LinearLayout text = vcol();
+            text.addView(strong(f.name));
+            String status;
+            if (f.hosting()) {
+                status = "Hosting" + (f.world == null || f.world.isEmpty() ? "" : " · " + f.world)
+                        + (isHorizon(f.engine) ? " · CS Engine" : " · Java");
+            } else if ("ingame".equals(f.status) || "playing".equals(f.status)) {
+                status = mCtx.getString(R.string.friends_in_game);
+            } else {
+                status = mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline);
+            }
+            TextView st = dim(status);
+            if (f.hosting()) st.setTextColor(Color.parseColor("#7DD3FC"));
+            else if (f.online()) st.setTextColor(Color.parseColor("#6EE7B7"));
+            text.addView(st);
+            row.addView(text);
+
+            if (f.hosting() && !mHost.inGame()) {
+                TextView join = pillAction(mCtx.getString(R.string.friends_join), "#065F46", "#34D399", "#ECFDF5",
+                        b -> JoinWorld.joinFriend(mHost.activity(), f.id, f.address, f.engine, f.version));
+                join.setPadding(dp(12), 0, dp(12), 0);
+                join.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+                row.addView(join);
+                row.addView(gapSmall());
+            }
+            if (hosting) {
+                TextView inv = pillAction(mCtx.getString(R.string.friends_invite), "#F1F5F9", "#FFFFFF", "#0B0E14",
+                        b -> act(() -> mClient.invite(f.id, p.address(), null, "java", e -> {
+                            done(e);
+                            if (e == null) { HostSettings.noteInvited(f.name); toast(R.string.friends_invite_sent); }
+                        })));
+                inv.setPadding(dp(12), 0, dp(12), 0);
+                inv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+                row.addView(inv);
+                row.addView(gapSmall());
+            }
+            int unread = mClient.unreadMessagesFrom(f.id);
+            String chatLabel = unread > 0 ? "Chat · " + unread : "Chat";
+            TextView chat = pillAction(chatLabel,
+                    unread > 0 ? "#064E3B" : "#1F2738",
+                    unread > 0 ? "#34D399" : "#34415A",
+                    unread > 0 ? "#D1FAE5" : "#E2E8F0",
+                    b -> openChat(f.id, f.name));
+            chat.setPadding(dp(11), 0, dp(11), 0);
+            chat.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+            row.addView(chat);
+            row.addView(gapSmall());
+            row.addView(pinButton(f.id));
+
+            row.setOnClickListener(v -> openChat(f.id, f.name));
+            row.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(mHost.activity())
+                        .setTitle(R.string.friends_remove)
+                        .setMessage(mCtx.getString(R.string.friends_remove_confirm, f.name))
+                        .setPositiveButton(R.string.friends_remove, (d, w) -> act(() -> mClient.removeFriend(f.id, this::done)))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return true;
+            });
+            card.addView(row);
+        }
+        mContent.addView(card);
+    }
+
+    // ------------------------------------------------------------------ Global Chat tab (WITH REAL PLAYER HEADS)
+
+    private void renderGlobalChatTab() {
+        mTitle.setText("Global Chat");
+        mSubtitle.setText(mGlobalError == null
+                ? "Shared across CS Launcher  ·  Free PLUS tag active"
+                : "Global Chat offline: " + mGlobalError);
+        mAttach.setVisibility(View.GONE);
+        mComposer.setVisibility(View.VISIBLE);
+        mInput.setHint("Message Global Chat…");
+
+        mContent.removeAllViews();
+
+        // Compact info strip
+        LinearLayout banner = new LinearLayout(mCtx);
+        banner.setOrientation(LinearLayout.HORIZONTAL);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setBackground(glassBox("#102133", "#244A6E", 12));
+        banner.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.bottomMargin = dp(10);
+        banner.setLayoutParams(blp);
+        TextView info = new TextView(mCtx);
+        info.setText("Tap any player to Reply, Add Friend or Copy ID");
+        info.setTextColor(Color.parseColor("#BAE6FD"));
+        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        info.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        banner.addView(info);
+        banner.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        mContent.addView(banner);
+
+        if (mGlobalMessages.isEmpty()) {
+            LinearLayout empty = glassCard("#131823", "#252E42");
+            empty.addView(heading(mGlobalLoading ? "Loading messages…" : "No messages yet"));
+            empty.addView(body(mGlobalError != null
+                    ? "Could not reach Global Chat: " + mGlobalError
+                    : "Be the first to say hello with your CS Launcher Plus tag!"));
+            mContent.addView(empty);
+            if (!mGlobalLoading && mGlobalError == null) fetchGlobalMessages(true);
+            return;
+        }
+
+        long newestId = mGlobalMessages.get(mGlobalMessages.size() - 1).id;
+        boolean animateNew = mLastGlobalMsgId >= 0 && newestId > mLastGlobalMsgId;
+        long prevMaxId = mLastGlobalMsgId;
+        mLastGlobalMsgId = newestId;
+
+        for (int i = 0; i < mGlobalMessages.size(); i++) {
+            final GlobalChatApi.Message m = mGlobalMessages.get(i);
+            View bubble = GlobalChatDialog.buildMessageView(mCtx, m, mDp, () ->
+                    GlobalChatDialog.showPlayerActions(mHost.activity(), m, () -> setGlobalReply(m)));
+            mContent.addView(bubble);
+            if (animateNew && m.id > prevMaxId) {
+                Motion.riseIn(bubble, 0, 10, Motion.SHORT);
+            }
+        }
+        if (mAnimateNextRender) {
+            mAnimateNextRender = false;
+            mScroll.post(() -> mScroll.fullScroll(View.FOCUS_DOWN));
+        } else if (animateNew) {
+            mScroll.post(() -> mScroll.fullScroll(View.FOCUS_DOWN));
+        }
+    }
+
+    private void fetchGlobalMessages(boolean showLoading) {
+        if (mGlobalLoading) return;
+        mGlobalLoading = true;
+        if (showLoading && mTab == TAB_GLOBAL && mChatWith == null && mGlobalMessages.isEmpty()) {
+            renderGlobalChatTab();
+        }
+        final String token = CsAccount.token();
+        mGlobalIo.execute(() -> {
+            List<GlobalChatApi.Message> got = null;
+            String err = null;
+            try {
+                got = GlobalChatApi.list(50, token);
+            } catch (Exception e) {
+                err = e.getMessage() == null ? "network error" : e.getMessage();
+            }
+            final List<GlobalChatApi.Message> fGot = got;
+            final String fErr = err;
+            mMain.post(() -> {
+                mGlobalLoading = false;
+                if (fGot != null) {
+                    mGlobalError = null;
+                    mGlobalMessages = fGot;
+                } else {
+                    mGlobalError = fErr;
+                }
+                if (mShown && mTab == TAB_GLOBAL && mChatWith == null) {
+                    renderGlobalChatTab();
+                }
+            });
+        });
+    }
+
+    private void setGlobalReply(@Nullable GlobalChatApi.Message m) {
+        mGlobalReplyTo = m;
+        if (m == null) {
+            Motion.hide(mReplyBar, true);
+            return;
+        }
+        mReplyTitle.setText("Replying to " + m.senderName);
+        mReplyBody.setText(GlobalChatDialog.clip(m.body, 60));
+        Motion.reveal(mReplyBar);
+        mInput.requestFocus();
+    }
+
+    private void sendGlobalChat() {
+        if (mGlobalSending) return;
+        String token = CsAccount.token();
+        if (token == null) { toast("Sign in to CS Friends first"); return; }
+        String text = mInput.getText().toString().trim();
+        if (text.isEmpty()) { Motion.shake(mInput); return; }
+        Motion.bounce(mSend);
+        mGlobalSending = true;
+        mSend.setAlpha(0.55f);
+        Long replyId = mGlobalReplyTo == null ? null : mGlobalReplyTo.id;
+        mGlobalIo.execute(() -> {
+            String err = null;
+            try {
+                GlobalChatApi.send(token, text, replyId);
+            } catch (Exception e) {
+                err = e.getMessage() == null ? "Failed to send" : e.getMessage();
+            }
+            final String fErr = err;
+            mMain.post(() -> {
+                mGlobalSending = false;
+                mSend.setAlpha(1f);
+                if (fErr != null) {
+                    toast(fErr);
+                } else {
+                    mInput.setText("");
+                    setGlobalReply(null);
+                    fetchGlobalMessages(false);
+                }
+            });
+        });
+    }
+
+    private void onSendClicked() {
+        if (mTab == TAB_GLOBAL && mChatWith == null) sendGlobalChat();
+        else sendChat();
+    }
+
+    // ------------------------------------------------------------------ invites & requests
+
+    private void renderInvites() {
+        List<FriendsClient.Invite> invites = mClient.openInvites();
+        if (invites.isEmpty()) return;
+        LinearLayout card = glassCard("#132030", "#295478");
+        card.addView(heading(mCtx.getString(R.string.friends_invites) + "  ·  " + invites.size()));
+        for (FriendsClient.Invite v : invites) {
+            LinearLayout row = glassRow("#17273A", "#2C5E87");
+            row.addView(avatarWithStatusDot(v.from, v.from, null, 38, "#38BDF8", false));
+            LinearLayout text = vcol();
+            text.addView(strong(v.from));
+            String world = v.world == null || v.world.isEmpty() ? v.address : v.world + " · " + v.address;
+            text.addView(dim(world + (isHorizon(v.engine) ? " · CS Engine" : " · Java")));
+            row.addView(text);
+            if (mHost.inGame()) {
+                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger, b -> mClient.declineInvite(v)));
+                text.addView(dim(mCtx.getString(R.string.friends_join_in_launcher)));
+            } else {
+                TextView join = pillAction(mCtx.getString(R.string.friends_join), "#065F46", "#34D399", "#ECFDF5", b -> {
+                    mClient.declineInvite(v);
+                    JoinWorld.joinFriend(mHost.activity(), v.fromId, v.address, v.engine, v.version);
+                });
+                join.setPadding(dp(12), 0, dp(12), 0);
+                join.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+                row.addView(join);
+                row.addView(gapSmall());
+                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger, b -> mClient.declineInvite(v)));
+            }
+            card.addView(row);
+        }
+        mContent.addView(card);
+    }
+
+    private void renderRequests(FriendsClient.Snapshot s) {
+        LinearLayout card = glassCard("#121722", "#242C40");
+        card.addView(heading(mCtx.getString(R.string.friends_requests) + (s.requests.isEmpty() ? "" : "  ·  " + s.requests.size())));
+        if (s.requests.isEmpty() && mClient.openInvites().isEmpty()) {
+            card.addView(body("No pending friend requests or world invites right now."));
+            mContent.addView(card);
+            return;
+        }
+        if (s.requests.isEmpty()) return;
+        for (FriendsClient.Request q : s.requests) {
+            LinearLayout row = glassRow("#181E2C", "#283247");
+            row.addView(avatarWithStatusDot(q.name, q.name, null, 38, q.incoming ? "#F59E0B" : "#64748B", false));
+            LinearLayout text = vcol();
+            text.addView(strong(q.name));
+            text.addView(dim("ID " + FriendLinks.numericId(q.code) + (q.incoming ? "  ·  Incoming" : "  ·  Sent")));
+            row.addView(text);
+            if (q.incoming) {
+                TextView accept = pillAction(mCtx.getString(R.string.friends_accept), "#065F46", "#34D399", "#ECFDF5",
+                        b -> act(() -> mClient.respond(q.id, true, this::done)));
+                accept.setPadding(dp(12), 0, dp(12), 0);
+                accept.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+                row.addView(accept);
+                row.addView(gapSmall());
+                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger,
+                        b -> act(() -> mClient.respond(q.id, false, this::done))));
+            } else {
+                row.addView(miniBadge("PENDING", "#1E2534", "#334155", "#94A3B8"));
+            }
+            card.addView(row);
+        }
+        mContent.addView(card);
+    }
+
+    // ------------------------------------------------------------------ world sharing & host settings
+
     private void renderSharing() {
-        LinearLayout card = card();
+        LinearLayout card = gradientCard("#141B29", "#111622", "#29354D");
         card.addView(heading(mCtx.getString(R.string.friends_sharing_title)));
         if (!mHost.inGame()) {
             card.addView(body(mCtx.getString(R.string.friends_sharing_launcher)));
@@ -266,18 +954,18 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             return;
         }
         E4mcPublisher p = E4mcPublisher.get();
-        // Status badge next to the switch: Live / Connecting / Stopped / Disconnected
         LinearLayout head = hrow();
         Switch sw = new Switch(mCtx);
         sw.setText(R.string.friends_sharing_switch);
         sw.setTextColor(color(R.color.vl_text));
-        sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         sw.setChecked(p.isEnabled());
         sw.setOnCheckedChangeListener((b, on) -> p.setEnabled(on));
         sw.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(sw);
         head.addView(statusBadge(p));
         card.addView(head);
+
         String tunnelName = HostSettings.tunnelLabel(p.isActive() ? p.activeTunnel() : HostSettings.tunnel());
         switch (p.phase()) {
             case STARTING:
@@ -285,27 +973,30 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 if (p.isFallback() && p.fallbackNote() != null) card.addView(dim(mCtx.getString(R.string.host_fallback_note, p.fallbackNote())));
                 break;
             case PUBLISHED: {
-                // The address, big and tappable, with the tunnel it goes through underneath
                 TextView addr = new TextView(mCtx);
                 addr.setText(p.address());
-                addr.setTextColor(color(R.color.vl_code));
+                addr.setTextColor(Color.WHITE);
                 addr.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                addr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                addr.setBackgroundResource(R.drawable.bg_vl_code);
-                addr.setPadding(dp(14), dp(10), dp(14), dp(10));
+                addr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+                addr.setGravity(Gravity.CENTER);
+                addr.setBackground(glassBox("#0E1D2D", "#2E6A99", 12));
+                addr.setPadding(dp(14), dp(12), dp(14), dp(12));
+                CSAnimationEngine.attachPressFeedback(addr);
                 addr.setOnClickListener(v -> copy(p.address(), R.string.friends_address_copied));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.topMargin = dp(8);
+                lp.topMargin = dp(10);
                 card.addView(addr, lp);
                 card.addView(dim(p.isFallback() ? mCtx.getString(R.string.host_via_fallback, tunnelName) : mCtx.getString(R.string.host_via, tunnelName)));
+
                 LinearLayout copyRow = hrow();
-                TextView copyBtn = button(mCtx.getString(R.string.host_copy_ip), R.drawable.bg_vl_btn_primary, v -> copy(p.address(), R.string.friends_address_copied));
+                TextView copyBtn = button(mCtx.getString(R.string.host_copy_ip), R.drawable.bg_vl_btn_primary,
+                        v -> copy(p.address(), R.string.friends_address_copied));
                 copyBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
                 copyRow.addView(copyBtn);
                 copyRow.addView(gap());
-                TextView shareLinkBtn = button(mCtx.getString(R.string.friends_share_link), R.drawable.bg_vl_btn_ghost, v -> {
-                    String msg = com.craftstudio.cslauncher.friends.FriendLinks.worldShareText(p.address() == null ? "" : p.address(), null);
-                    try { com.craftstudio.cslauncher.friends.FriendLinks.shareText(mCtx, "Share World Link", msg); }
+                TextView shareLinkBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#12293D", "#2E6A99", "#BAE6FD", v -> {
+                    String msg = FriendLinks.worldShareText(p.address() == null ? "" : p.address(), null);
+                    try { FriendLinks.shareText(mCtx, "Share World Link", msg); }
                     catch (Throwable t) { copy(msg, R.string.friends_address_copied); }
                 });
                 shareLinkBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
@@ -315,7 +1006,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 inviteBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
                 copyRow.addView(inviteBtn);
                 card.addView(copyRow);
-                // Players: live count against the limit
+
                 int limit = HostSettings.maxPlayers();
                 String count = limit == HostSettings.NO_LIMIT
                         ? mCtx.getString(R.string.host_players_online, p.guests())
@@ -323,10 +1014,8 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 card.addView(eyebrow(count));
                 if (p.guestNames().isEmpty()) card.addView(dim(mCtx.getString(R.string.host_players_none)));
                 for (String name : p.guestNames()) {
-                    LinearLayout grow = listRow();
-                    grow.setClickable(false);
-                    grow.addView(iconTile(R.drawable.ic_vl_player));
-                    grow.addView(gap());
+                    LinearLayout grow = glassRow("#181E2C", "#283247");
+                    grow.addView(avatarWithStatusDot(name, name, null, 34, "#34D399", false));
                     LinearLayout gtext = vcol();
                     gtext.addView(strong(name));
                     gtext.addView(dim(mCtx.getString(R.string.host_guest_in_world)));
@@ -374,15 +1063,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         renderHostSettings();
     }
 
-    /**
-     * World hosting settings (Java worlds through e4mc): who can join, the player limit and the
-     * relay. Live while a world is published; otherwise the values the next publish starts with.
-     */
     private void renderHostSettings() {
-        LinearLayout card = card();
+        LinearLayout card = glassCard("#121722", "#242C40");
         card.addView(heading(mCtx.getString(R.string.host_settings_title)));
         card.addView(eyebrow(mCtx.getString(R.string.host_section_access)));
-        // Who can join: a settings row with the current value as a pill and Change on the right.
         int access = HostSettings.access();
         String accessHint;
         if (access == HostSettings.ACCESS_INVITED) {
@@ -400,63 +1084,59 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                     HostSettings.setAccess((HostSettings.access() + 1) % 3);
                     render();
                 })));
-        // Player limit (the Java integrated server stops at 8).
+
         LinearLayout stepper = new LinearLayout(mCtx);
         stepper.setOrientation(LinearLayout.HORIZONTAL);
         stepper.setGravity(Gravity.CENTER_VERTICAL);
         stepper.addView(smallButton("−", R.drawable.bg_vl_btn_ghost, v -> { HostSettings.setMaxPlayers(HostSettings.stepMaxPlayers(-1)); render(); }));
-        stepper.addView(gap());
+        stepper.addView(gapSmall());
         stepper.addView(smallButton("+", R.drawable.bg_vl_btn_ghost, v -> {
             int next = HostSettings.stepMaxPlayers(1);
-            // Free worlds stop at 12: the "+" that cannot advance offers the upgrade instead.
             if (!HostSettings.isPro() && next <= HostSettings.maxPlayers()) { openProUpgrade(); return; }
             HostSettings.setMaxPlayers(next); render();
         }));
         card.addView(settingRow(R.drawable.ic_vl_player, mCtx.getString(R.string.host_players_title), HostSettings.maxPlayersLabel(),
                 mCtx.getString(HostSettings.isPro() ? R.string.host_players_java_cap : R.string.host_players_pro_hint), stepper));
-        // One-tap presets; the stepper above walks the finer stops
+
         LinearLayout presets = hrow();
         int[] quick = {2, 4, 8, 10, 16, HostSettings.NO_LIMIT};
         int current = HostSettings.maxPlayers();
         for (int q : quick) {
             String label = q == HostSettings.NO_LIMIT ? mCtx.getString(R.string.host_players_unlimited) : String.valueOf(q);
             TextView chip = smallButton(label, q == current ? R.drawable.bg_vl_btn_primary : R.drawable.bg_vl_btn_ghost, v -> {
-                // 16 and "No limit" are past the free ceiling — they open the upgrade.
                 if (!HostSettings.isPro() && (q == HostSettings.NO_LIMIT || q > HostSettings.PRO_MAX_PLAYERS)) { openProUpgrade(); return; }
                 HostSettings.setMaxPlayers(q); render();
             });
             chip.setLayoutParams(new LinearLayout.LayoutParams(0, dp(34), 1f));
             presets.addView(chip);
-            if (q != HostSettings.NO_LIMIT) presets.addView(gap());
+            if (q != HostSettings.NO_LIMIT) presets.addView(gapSmall());
         }
         card.addView(presets);
 
         card.addView(eyebrow(mCtx.getString(R.string.host_section_world)));
-        // Server icon (server-icon.png in the game folder, written at game start).
         card.addView(settingRow(R.drawable.ic_vl_world, mCtx.getString(R.string.host_icon), HostSettings.iconLabel(HostSettings.icon()),
                 HostSettings.icon() == HostSettings.ICON_CUSTOM ? mCtx.getString(R.string.host_icon_custom_hint) : null,
                 smallButton(mCtx.getString(R.string.host_change), R.drawable.bg_vl_btn_ghost, v -> {
                     HostSettings.setIcon((HostSettings.icon() + 1) % 3);
                     render();
                 })));
-        // MOTD: the line under the world in friends' server lists (spliced in by the CS Relay door).
+
         String motdNow = HostSettings.motd();
         card.addView(settingRow(R.drawable.ic_vl_lan, mCtx.getString(R.string.host_motd),
                 motdNow.isEmpty() ? mCtx.getString(R.string.host_motd_default) : motdNow, mCtx.getString(R.string.host_motd_hint), null));
         LinearLayout motdRow = hrow();
-        motdRow.setPadding(0, dp(2), 0, 0);
         EditText motd = new EditText(mCtx);
         motd.setHint(R.string.host_motd_placeholder);
         motd.setSingleLine(true);
         motd.setText(motdNow);
-        motd.setBackgroundResource(R.drawable.bg_vl_field);
+        motd.setBackground(glassBox("#0E121B", "#2B364D", 12));
         motd.setTextColor(color(R.color.vl_text));
-        motd.setHintTextColor(color(R.color.vl_text_faint));
-        motd.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        motd.setHintTextColor(Color.parseColor("#64748B"));
+        motd.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         motd.setPadding(dp(14), 0, dp(14), 0);
         motd.setImeOptions(EditorInfo.IME_ACTION_DONE);
         motd.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(HostSettings.MOTD_MAX)});
-        motd.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
+        motd.setLayoutParams(new LinearLayout.LayoutParams(0, dp(42), 1f));
         boolean motdPro = HostSettings.isPro();
         motd.setEnabled(motdPro);
         motd.setAlpha(motdPro ? 1f : 0.5f);
@@ -471,18 +1151,16 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 render();
             });
         } else {
-            // MOTD is a Pro feature: the save button becomes the upgrade CTA (label + crown).
             motdButton = button(mCtx.getString(R.string.host_upgrade_pro), R.drawable.bg_vl_btn_ghost, v -> openProUpgrade());
             motdButton.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_vl_pro, 0, 0, 0);
             motdButton.setCompoundDrawablePadding(dp(6));
         }
         motdRow.addView(motdButton);
         card.addView(motdRow);
-        // Cheats: the game decides at Open to LAN.
+
         card.addView(settingRow(R.drawable.ic_vl_settings, mCtx.getString(R.string.host_cheats), mCtx.getString(R.string.host_cheats_value),
                 mCtx.getString(R.string.host_cheats_java), null));
 
-        // Players who joined before: they get back in under "Invited players only" without a new invite.
         java.util.Set<String> known = HostSettings.knownPlayers();
         card.addView(eyebrow(mCtx.getString(R.string.host_section_known)));
         if (known.isEmpty()) {
@@ -490,34 +1168,37 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         } else {
             card.addView(dim(mCtx.getString(R.string.host_known_hint)));
             for (String name : known) {
-                LinearLayout row = listRow();
-                row.addView(iconTile(R.drawable.ic_vl_history));
-                row.addView(gap());
+                LinearLayout row = glassRow("#181E2C", "#283247");
+                row.addView(avatarWithStatusDot(name, name, null, 32, "#64748B", false));
                 LinearLayout text = vcol();
                 text.addView(strong(name));
                 row.addView(text);
                 row.addView(gap());
-                row.addView(smallButton(mCtx.getString(R.string.host_forget), R.drawable.bg_vl_btn_ghost, v -> { HostSettings.forgetPlayer(name); render(); }));
+                row.addView(smallButton(mCtx.getString(R.string.host_forget), R.drawable.bg_vl_btn_ghost,
+                        v -> { HostSettings.forgetPlayer(name); render(); }));
                 card.addView(row);
             }
             LinearLayout clearRow = hrow();
-            clearRow.addView(smallButton(mCtx.getString(R.string.host_known_clear), R.drawable.bg_vl_btn_danger, v -> { HostSettings.clearKnownPlayers(); render(); }));
+            clearRow.addView(smallButton(mCtx.getString(R.string.host_known_clear), R.drawable.bg_vl_btn_danger,
+                    v -> { HostSettings.clearKnownPlayers(); render(); }));
             card.addView(clearRow);
         }
 
-        // The relay: CS Relay (primary) or e4mc (secondary), as a two-way segment, plus the fallback switch.
         card.addView(eyebrow(mCtx.getString(R.string.host_section_relay)));
         boolean csRelay = HostSettings.tunnel() == HostSettings.TUNNEL_CS_RELAY;
         LinearLayout seg = hrow();
-        TextView segCs = button(mCtx.getString(R.string.host_tunnel_cs_short), csRelay ? R.drawable.bg_vl_btn_primary : R.drawable.bg_vl_btn_ghost, v -> chooseTunnel(HostSettings.TUNNEL_CS_RELAY));
+        TextView segCs = button(mCtx.getString(R.string.host_tunnel_cs_short), csRelay ? R.drawable.bg_vl_btn_primary : R.drawable.bg_vl_btn_ghost,
+                v -> chooseTunnel(HostSettings.TUNNEL_CS_RELAY));
         segCs.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
         seg.addView(segCs);
         seg.addView(gap());
-        TextView segE4 = button(mCtx.getString(R.string.host_tunnel_e4mc_short), csRelay ? R.drawable.bg_vl_btn_ghost : R.drawable.bg_vl_btn_primary, v -> chooseTunnel(HostSettings.TUNNEL_E4MC));
+        TextView segE4 = button(mCtx.getString(R.string.host_tunnel_e4mc_short), csRelay ? R.drawable.bg_vl_btn_ghost : R.drawable.bg_vl_btn_primary,
+                v -> chooseTunnel(HostSettings.TUNNEL_E4MC));
         segE4.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
         seg.addView(segE4);
         card.addView(seg);
         card.addView(dim(mCtx.getString(csRelay ? R.string.host_tunnel_cs_hint : R.string.host_tunnel_e4mc_hint)));
+
         Switch fb = new Switch(mCtx);
         fb.setText(R.string.host_fallback);
         fb.setTextColor(color(R.color.vl_text));
@@ -534,28 +1215,24 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             card.addView(settingRow(R.drawable.ic_vl_signal, mCtx.getString(R.string.host_relay),
                     HostSettings.relay().isEmpty() ? mCtx.getString(R.string.host_relay_auto) : HostSettings.relay(), null, null));
             LinearLayout relayRow = hrow();
-            relayRow.setPadding(0, dp(2), 0, 0);
             EditText relay = new EditText(mCtx);
             relay.setHint(R.string.host_relay_hint);
             relay.setSingleLine(true);
             relay.setText(HostSettings.relay());
-            relay.setBackgroundResource(R.drawable.bg_vl_field);
+            relay.setBackground(glassBox("#0E121B", "#2B364D", 12));
             relay.setTextColor(color(R.color.vl_text));
-            relay.setHintTextColor(color(R.color.vl_text_faint));
-            relay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            relay.setHintTextColor(Color.parseColor("#64748B"));
+            relay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             relay.setPadding(dp(14), 0, dp(14), 0);
             relay.setImeOptions(EditorInfo.IME_ACTION_DONE);
             relay.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-            relay.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
+            relay.setLayoutParams(new LinearLayout.LayoutParams(0, dp(42), 1f));
             relayRow.addView(relay);
             relayRow.addView(gap());
             relayRow.addView(button(mCtx.getString(R.string.host_save), R.drawable.bg_vl_btn_primary, v -> {
                 String text = relay.getText().toString().trim();
                 hideKeyboard(relay);
-                if (!text.isEmpty() && !isHostPort(text)) {
-                    toast(R.string.host_relay_bad);
-                    return;
-                }
+                if (!text.isEmpty() && !isHostPort(text)) { toast(R.string.host_relay_bad); return; }
                 HostSettings.setRelay(text);
                 toast(mHost.inGame() && E4mcPublisher.get().isActive() ? R.string.host_relay_saved_next : R.string.host_saved);
                 render();
@@ -566,7 +1243,6 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mContent.addView(card);
     }
 
-    /** Picks the tunnel; a live world moves over right away (its address changes). */
     private void chooseTunnel(int tunnel) {
         if (HostSettings.tunnel() == tunnel) return;
         E4mcPublisher p = E4mcPublisher.get();
@@ -579,226 +1255,19 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         render();
     }
 
-    /** Live / Connecting / Disconnected / Stopped, as a coloured pill with a dot. */
-    private TextView statusBadge(E4mcPublisher p) {
-        int text, colorRes;
-        switch (p.phase()) {
-            case PUBLISHED: text = R.string.host_status_live; colorRes = R.color.vl_ok; break;
-            case STARTING: text = R.string.host_status_connecting; colorRes = R.color.vl_warn; break;
-            case FAILED: text = R.string.host_status_down; colorRes = R.color.vl_bad; break;
-            default: text = R.string.host_status_stopped; colorRes = R.color.vl_text_dim;
-        }
-        TextView t = pill("●  " + mCtx.getString(text));
-        t.setTextColor(color(colorRes));
-        t.setTypeface(null, Typeface.BOLD);
-        return t;
-    }
-
-    /** A settings row: icon tile, title + optional hint, the value as a pill, and an action on the right. */
-    private LinearLayout settingRow(int icon, String title, String value, @Nullable String hint, @Nullable View action) {
-        LinearLayout row = listRow();
-        row.setClickable(false);
-        row.addView(iconTile(icon));
-        row.addView(gap());
-        LinearLayout text = vcol();
-        text.addView(strong(title));
-        TextView val = pill(value);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        plp.topMargin = dp(4);
-        val.setLayoutParams(plp);
-        text.addView(val);
-        if (hint != null && !hint.isEmpty()) text.addView(dim(hint));
-        row.addView(text);
-        if (action != null) {
-            row.addView(gap());
-            row.addView(action);
-        }
-        return row;
-    }
-
-    /** The small rounded tile that holds a row's icon. */
-    private View iconTile(int icon) {
-        android.widget.ImageView iv = new android.widget.ImageView(mCtx);
-        iv.setImageResource(icon);
-        iv.setBackgroundResource(R.drawable.bg_vl_tile);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        iv.setImageTintList(android.content.res.ColorStateList.valueOf(color(R.color.vl_text)));
-        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
-        return iv;
-    }
-
-    /** A small uppercase section label inside a card. */
-    private TextView eyebrow(String text) {
-        TextView t = dim(text.toUpperCase(java.util.Locale.ROOT));
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        t.setLetterSpacing(0.08f);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(14);
-        t.setLayoutParams(lp);
-        return t;
-    }
-
-    private static boolean isHostPort(String text) {
-        int i = text.lastIndexOf(':');
-        if (i <= 0 || i == text.length() - 1) return false;
-        try {
-            int port = Integer.parseInt(text.substring(i + 1));
-            return port > 0 && port <= 65535;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private void renderInvites() {
-        List<FriendsClient.Invite> invites = mClient.openInvites();
-        if (invites.isEmpty()) return;
-        LinearLayout card = card();
-        card.addView(heading(mCtx.getString(R.string.friends_invites)));
-        for (FriendsClient.Invite v : invites) {
-            LinearLayout row = listRow();
-            row.addView(headView(v.from, 28));
-            LinearLayout text = vcol();
-            text.addView(strong(v.from));
-            String world = v.world == null || v.world.isEmpty() ? v.address : v.world + "  ·  " + v.address;
-            text.addView(dim(world + (isHorizon(v.engine) ? "  ·  CS Engine" : "  ·  Java")));
-            row.addView(text);
-            if (mHost.inGame()) {
-                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger, b -> mClient.declineInvite(v)));
-                text.addView(dim(mCtx.getString(R.string.friends_join_in_launcher)));
-            } else {
-                row.addView(smallButton(mCtx.getString(R.string.friends_join), R.drawable.bg_friends_btn_join, b -> {
-                    mClient.declineInvite(v); // consumed
-                    JoinWorld.joinFriend(mHost.activity(), v.fromId, v.address, v.engine, v.version);
-                }));
-                row.addView(gap());
-                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger, b -> mClient.declineInvite(v)));
-            }
-            card.addView(row);
-        }
-        mContent.addView(card);
-    }
-
-    private void renderRequests(FriendsClient.Snapshot s) {
-        if (s.requests.isEmpty()) return;
-        LinearLayout card = card();
-        card.addView(heading(mCtx.getString(R.string.friends_requests)));
-        for (FriendsClient.Request q : s.requests) {
-            LinearLayout row = listRow();
-            row.addView(headView(q.name, 28));
-            LinearLayout text = vcol();
-            text.addView(strong(q.name));
-            text.addView(dim(q.code));
-            row.addView(text);
-            if (q.incoming) {
-                row.addView(smallButton(mCtx.getString(R.string.friends_accept), R.drawable.bg_friends_btn_join, b -> act(() -> mClient.respond(q.id, true, this::done))));
-                row.addView(gap());
-                row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger, b -> act(() -> mClient.respond(q.id, false, this::done))));
-            } else {
-                row.addView(pill(mCtx.getString(R.string.friends_pending)));
-            }
-            card.addView(row);
-        }
-        mContent.addView(card);
-    }
-
-    private void renderAddFriend() {
-        LinearLayout row = hrow();
-        row.setPadding(0, dp(2), 0, dp(8));
-        EditText field = new EditText(mCtx);
-        field.setHint(R.string.friends_add_hint_v2);
-        field.setSingleLine(true);
-        field.setBackgroundResource(R.drawable.bg_vl_field);
-        field.setTextColor(color(R.color.vl_text));
-        field.setHintTextColor(color(R.color.vl_text_faint));
-        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        field.setPadding(dp(14), 0, dp(14), 0);
-        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        field.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
-        row.addView(field);
-        row.addView(gap());
-        TextView add = button(mCtx.getString(R.string.friends_add), R.drawable.bg_vl_btn_primary, v -> {
-            String code = field.getText().toString().trim();
-            if (code.isEmpty()) return;
-            hideKeyboard(field);
-            act(() -> mClient.addFriend(code, e -> { done(e); if (e == null) field.setText(""); }));
-        });
-        add.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
-        row.addView(add);
-        mContent.addView(row);
-    }
-
-    private void renderFriends(FriendsClient.Snapshot s) {
-        LinearLayout card = card();
-        card.addView(heading(mCtx.getString(R.string.friends_list) + (s.friends.isEmpty() ? "" : "  ·  " + s.friends.size())));
-        if (s.friends.isEmpty()) {
-            card.addView(body(mCtx.getString(R.string.friends_empty)));
-            mContent.addView(card);
-            return;
-        }
-        E4mcPublisher p = E4mcPublisher.get();
-        boolean hosting = mHost.inGame() && p.isPublished();
-        for (FriendsClient.Friend f : s.friends) {
-            LinearLayout row = listRow();
-            View dot = new View(mCtx);
-            dot.setBackgroundResource(R.drawable.bg_vl_dot);
-            dot.getBackground().mutate().setTint(color(f.hosting() ? R.color.vl_info : f.online() ? R.color.vl_ok : R.color.vl_text_faint));
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(9), dp(9));
-            dlp.rightMargin = dp(10);
-            row.addView(dot, dlp);
-            row.addView(headView(f.name, 28));
-            LinearLayout text = vcol();
-            text.addView(strong(f.name));
-            String status;
-            if (f.hosting()) {
-                status = mCtx.getString(R.string.friends_hosting) + (f.world == null || f.world.isEmpty() ? "" : "  ·  " + f.world) + (isHorizon(f.engine) ? "  ·  CS Engine" : "  ·  Java");
-            } else if ("ingame".equals(f.status) || "playing".equals(f.status)) status = mCtx.getString(R.string.friends_in_game);
-            else status = mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline);
-            text.addView(dim(status));
-            row.addView(text);
-            if (f.hosting() && !mHost.inGame()) {
-                row.addView(smallButton(mCtx.getString(R.string.friends_join), R.drawable.bg_friends_btn_join, b -> JoinWorld.joinFriend(mHost.activity(), f.id, f.address, f.engine, f.version)));
-                row.addView(gap());
-            }
-            if (hosting) {
-                row.addView(smallButton(mCtx.getString(R.string.friends_invite), R.drawable.bg_vl_btn_primary, b -> act(() -> mClient.invite(f.id, p.address(), null, "java", e -> {
-                    done(e);
-                    if (e == null) { HostSettings.noteInvited(f.name); toast(R.string.friends_invite_sent); }
-                }))));
-                row.addView(gap());
-            }
-            int unread = mClient.unreadMessagesFrom(f.id);
-            TextView chat = smallButton(mCtx.getString(R.string.friends_chat) + (unread > 0 ? " (" + unread + ")" : ""), R.drawable.bg_vl_btn_ghost, b -> openChat(f.id, f.name));
-            if (unread > 0) chat.setTextColor(color(R.color.vl_ok));
-            row.addView(chat);
-            row.addView(gap());
-            row.addView(pinButton(f.id));
-            row.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(mHost.activity())
-                        .setTitle(R.string.friends_remove)
-                        .setMessage(mCtx.getString(R.string.friends_remove_confirm, f.name))
-                        .setPositiveButton(R.string.friends_remove, (d, w) -> act(() -> mClient.removeFriend(f.id, this::done)))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
-                return true;
-            });
-            card.addView(row);
-        }
-        mContent.addView(card);
-    }
-
-    // ------------------------------------------------------------------ chat
+    // ------------------------------------------------------------------ Direct DM Chat
 
     private void openChat(String id, String name) {
         mChatWith = id;
         mChatName = name;
+        mMain.removeCallbacks(mGlobalPoll);
         com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(id);
         mLastChatCount = -1;
         setReply(null);
+        setGlobalReply(null);
         mClient.markConversationRead(id);
         mClient.setFast(true);
+        renderTabs();
         renderChat();
         if (Motion.content(mRoot)) {
             mContent.setAlpha(0f);
@@ -814,61 +1283,97 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         setReply(null);
         mClient.setFast(false);
         hideKeyboard(mInput);
+        mAnimateNextRender = true;
         render();
         if (Motion.content(mRoot)) {
             mContent.setAlpha(0f);
             mContent.setTranslationX(-dp(24));
             mContent.animate().alpha(1f).translationX(0f).setDuration(Motion.MEDIUM).setInterpolator(Motion.ENTER).start();
         }
+        syncGlobalPolling();
     }
 
     private void renderChat() {
         FriendsClient.Friend f = mClient.snapshot().friend(mChatWith);
         mTitle.setText(mChatName);
-        mSubtitle.setText(f == null ? "" : f.hosting() ? mCtx.getString(R.string.friends_hosting) : mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline));
+        mSubtitle.setText(f == null ? "" : f.hosting()
+                ? mCtx.getString(R.string.friends_hosting)
+                : mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline));
         mBack.setVisibility(View.VISIBLE);
+        mAttach.setVisibility(View.VISIBLE);
         mComposer.setVisibility(View.VISIBLE);
+        mInput.setHint(R.string.friends_chat_hint);
+
         List<FriendsClient.Message> msgs = mClient.conversation(mChatWith);
         if (msgs.size() == mLastChatCount) return;
+        boolean animateNew = mLastChatCount >= 0 && msgs.size() > mLastChatCount;
+        int prev = mLastChatCount;
         mLastChatCount = msgs.size();
         mClient.markConversationRead(mChatWith);
         mContent.removeAllViews();
-        int maxWidth = (int) (mRoot.getWidth() * 0.78f) > 0 ? (int) (mRoot.getWidth() * 0.78f) : dp(280);
-        for (FriendsClient.Message m : msgs) mContent.addView(bubble(m, maxWidth), bubbleParams(m));
+        int maxWidth = (int) (mRoot.getWidth() * 0.76f) > 0 ? (int) (mRoot.getWidth() * 0.76f) : dp(260);
+        for (int i = 0; i < msgs.size(); i++) {
+            FriendsClient.Message m = msgs.get(i);
+            View b = bubbleRow(m, maxWidth);
+            mContent.addView(b);
+            if (animateNew && i >= prev) Motion.riseIn(b, 0, 10, Motion.SHORT);
+        }
         if (msgs.isEmpty()) mContent.addView(body(mCtx.getString(R.string.friends_chat_hint)));
         mScroll.post(() -> mScroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    private LinearLayout.LayoutParams bubbleParams(FriendsClient.Message m) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = m.mine ? Gravity.END : Gravity.START;
-        lp.topMargin = dp(4);
-        return lp;
+    private View bubbleRow(FriendsClient.Message m, int maxWidth) {
+        LinearLayout row = new LinearLayout(mCtx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(m.mine ? (Gravity.END | Gravity.BOTTOM) : (Gravity.START | Gravity.BOTTOM));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(5);
+        row.setLayoutParams(rlp);
+
+        ImageView av = roundedAvatar(m.mine ? CsAccount.displayName() : mChatName,
+                m.mine ? CsAccount.username() : mChatName, 28, m.mine, m.mine ? "#38BDF8" : "#334155");
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        if (m.mine) alp.leftMargin = dp(7);
+        else alp.rightMargin = dp(7);
+        av.setLayoutParams(alp);
+
+        View box = bubble(m, maxWidth);
+        if (m.mine) {
+            row.addView(box);
+            row.addView(av);
+        } else {
+            row.addView(av);
+            row.addView(box);
+        }
+        return row;
     }
 
-    /** One message: optional quoted reply, optional photo, text. Long-press → Copy / Reply (/ Save). */
     private View bubble(FriendsClient.Message m, int maxWidth) {
         LinearLayout box = new LinearLayout(mCtx);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(m.mine ? R.drawable.bg_friends_bubble_out : R.drawable.bg_friends_bubble_in);
-        box.setPadding(dp(10), dp(6), dp(10), dp(7));
-        int textColor = color(m.mine ? R.color.vl_platinum_text : R.color.vl_text);
+        box.setBackground(m.mine
+                ? glassBox("#182B40", "#38BDF8", 14)
+                : glassBox("#171C28", "#2B354B", 14));
+        box.setPadding(dp(11), dp(7), dp(11), dp(8));
+        int textColor = Color.parseColor(m.mine ? "#F0F9FF" : "#E2E8F0");
+
         if (m.replyTo != null) {
             LinearLayout quote = new LinearLayout(mCtx);
             quote.setOrientation(LinearLayout.VERTICAL);
-            quote.setBackgroundResource(R.drawable.bg_vl_pill);
-            quote.setPadding(dp(10), dp(5), dp(10), dp(5));
+            quote.setBackground(glassBox("#111622", "#2C3B56", 9));
+            quote.setPadding(dp(9), dp(5), dp(9), dp(5));
             TextView who = new TextView(mCtx);
             who.setText(replyAuthor(m.replyFrom));
             who.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             who.setTypeface(null, Typeface.BOLD);
-            who.setTextColor(color(R.color.vl_text));
+            who.setTextColor(Color.parseColor("#7DD3FC"));
             TextView what = new TextView(mCtx);
             what.setText(m.replyBody == null || m.replyBody.isEmpty() ? mCtx.getString(R.string.chat_photo) : m.replyBody);
             what.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             what.setMaxLines(2);
             what.setEllipsize(TextUtils.TruncateAt.END);
-            what.setTextColor(color(R.color.vl_text_dim));
+            what.setTextColor(Color.parseColor("#94A3B8"));
             quote.addView(who);
             quote.addView(what);
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -879,9 +1384,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         if (m.image != null) {
             ImageView iv = new ImageView(mCtx);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackgroundResource(R.drawable.bg_vl_pill);
+            iv.setBackground(glassBox("#11151E", "#2A3347", 10));
             iv.setAdjustViewBounds(true);
-            int w = Math.min(maxWidth - dp(20), dp(240));
+            AvatarLoader.applyRounding(iv, dp(10));
+            int w = Math.min(maxWidth - dp(20), dp(230));
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(w, (int) (w * 0.62f));
             ilp.bottomMargin = m.hasText() ? dp(6) : 0;
             box.addView(iv, ilp);
@@ -890,37 +1396,36 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             iv.setOnLongClickListener(v -> { showMessageMenu(m, v); return true; });
         }
         if (m.isInvite()) {
-            // A world invite in the chat: who / which world, and Join while it is still good
             TextView title = new TextView(mCtx);
             String world = m.inviteWorld == null || m.inviteWorld.isEmpty() ? mCtx.getString(R.string.friends_a_world) : m.inviteWorld;
             title.setText(m.mine ? mCtx.getString(R.string.chat_invite_sent, world) : mCtx.getString(R.string.chat_invite_received, world));
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             title.setTypeface(null, Typeface.BOLD);
             title.setTextColor(textColor);
             title.setMaxWidth(maxWidth - dp(20));
             box.addView(title);
             TextView sub = new TextView(mCtx);
             String engine = isHorizon(m.inviteEngine) ? "CS Engine" : (m.inviteVersion == null || m.inviteVersion.isEmpty() ? "Java" : "Java " + m.inviteVersion);
-            // Live while the invite is fresh, or for as long as the friend still hosts that address
             FriendsClient.Friend inviter = m.mine ? null : FriendsClient.get().snapshot().friend(m.from);
             boolean live = m.inviteLive(System.currentTimeMillis())
                     || (inviter != null && inviter.hosting() && m.inviteAddress != null && m.inviteAddress.equals(inviter.address));
             sub.setText(live ? engine : mCtx.getString(R.string.chat_invite_expired, engine));
-            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            sub.setTextColor(m.mine ? color(R.color.vl_platinum_text) : color(R.color.vl_text_dim));
-            sub.setAlpha(m.mine ? 0.72f : 1f);
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            sub.setTextColor(Color.parseColor("#94A3B8"));
             box.addView(sub);
             if (!m.mine && live) {
-                TextView join = smallButton(mCtx.getString(R.string.friends_join), R.drawable.bg_friends_btn_join,
+                TextView join = pillAction(mCtx.getString(R.string.friends_join), "#065F46", "#34D399", "#ECFDF5",
                         v -> JoinWorld.joinFriend(mHost.activity(), m.from, m.inviteAddress, m.inviteEngine == null ? "java" : m.inviteEngine, m.inviteVersion));
-                LinearLayout.LayoutParams jlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+                LinearLayout.LayoutParams jlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
                 jlp.topMargin = dp(8);
+                join.setPadding(dp(14), 0, dp(14), 0);
                 box.addView(join, jlp);
             }
         } else if (m.hasText()) {
             TextView t = new TextView(mCtx);
             t.setText(m.body);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            t.setLineSpacing(0, 1.15f);
             t.setTextColor(textColor);
             t.setMaxWidth(maxWidth - dp(20));
             box.addView(t);
@@ -930,25 +1435,23 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         return box;
     }
 
-    /**
-     * Pin: this friend's messages become phone notifications (invites and requests always do).
-     * Shown as a small pin that is filled when active.
-     */
     private TextView pinButton(String friendId) {
         boolean pinned = com.craftstudio.cslauncher.friends.FriendsNotifier.isPinned(friendId);
-        TextView pin = smallButton(pinned ? "\uD83D\uDCCC" : "\uD83D\uDCCD", R.drawable.bg_vl_btn_ghost, null);
-        pin.setPadding(dp(8), 0, dp(8), 0);
-        pin.setAlpha(pinned ? 1f : 0.55f);
+        TextView pin = pillAction(pinned ? "★" : "☆",
+                pinned ? "#422006" : "#1C2333",
+                pinned ? "#F59E0B" : "#313D54",
+                pinned ? "#FDE68A" : "#94A3B8",
+                null);
+        pin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        pin.setPadding(dp(9), 0, dp(9), 0);
+        pin.setLayoutParams(new LinearLayout.LayoutParams(dp(32), dp(32)));
         pin.setContentDescription(mCtx.getString(pinned ? R.string.friends_unpin : R.string.friends_pin));
         pin.setOnClickListener(v -> {
             boolean now = !com.craftstudio.cslauncher.friends.FriendsNotifier.isPinned(friendId);
             com.craftstudio.cslauncher.friends.FriendsNotifier.setPinned(friendId, now);
             if (now) com.craftstudio.cslauncher.friends.FriendsNotifier.ensurePermission(mHost.activity());
             toast(now ? R.string.friends_pinned : R.string.friends_unpinned);
-            if (Motion.buttons(v)) {
-                v.animate().rotation(now ? -20f : 0f).scaleX(1.15f).scaleY(1.15f).setDuration(90).withEndAction(() ->
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(Motion.SPRING).start()).start();
-            }
+            Motion.bounce(v);
             render();
         });
         return pin;
@@ -967,7 +1470,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             if (id.equals(msgs.get(i).id)) {
                 View v = mContent.getChildAt(i);
                 mScroll.smoothScrollTo(0, Math.max(0, v.getTop() - dp(24)));
-                if (Motion.content(mRoot)) v.animate().alpha(0.4f).setDuration(120).withEndAction(() -> v.animate().alpha(1f).setDuration(240).start()).start();
+                if (Motion.content(mRoot)) v.animate().alpha(0.4f).setDuration(110).withEndAction(() -> v.animate().alpha(1f).setDuration(220).start()).start();
                 return;
             }
         }
@@ -998,23 +1501,15 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         if (m == null) { mReplyBar.setVisibility(View.GONE); return; }
         mReplyTitle.setText(mCtx.getString(R.string.chat_replying_to, m.mine ? mCtx.getString(R.string.friends_you) : (mChatName == null ? "" : mChatName)));
         mReplyBody.setText(m.hasText() ? m.body : mCtx.getString(R.string.chat_photo));
-        if (mReplyBar.getVisibility() != View.VISIBLE) {
-            mReplyBar.setVisibility(View.VISIBLE);
-            if (Motion.content(mRoot)) {
-                mReplyBar.setAlpha(0f);
-                mReplyBar.setTranslationY(dp(8));
-                mReplyBar.animate().alpha(1f).translationY(0f).setDuration(Motion.SHORT).setInterpolator(Motion.ENTER).start();
-            }
-        }
+        Motion.reveal(mReplyBar);
         mInput.requestFocus();
     }
 
-    /** Full-size view of a received photo. */
     private void showPhoto(String url) {
         ImageView iv = new ImageView(mCtx);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setAdjustViewBounds(true);
-        iv.setBackgroundColor(0xFF0B0B0E);
+        iv.setBackgroundColor(0xFF0B0E14);
         int pad = dp(8);
         iv.setPadding(pad, pad, pad, pad);
         com.craftstudio.cslauncher.friends.ChatMedia.into(url, iv);
@@ -1030,14 +1525,13 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private void sendChat() {
         if (mChatWith == null) return;
         String text = mInput.getText().toString().trim();
-        if (text.isEmpty()) return;
+        if (text.isEmpty()) { Motion.shake(mInput); return; }
+        Motion.bounce(mSend);
         mInput.setText("");
         final String to = mChatWith;
         final String reply = mReplyTo == null ? null : mReplyTo.id;
         setReply(null);
-        mClient.send(to, text, reply, null, e -> {
-            if (e != null) toast(e);
-        });
+        mClient.send(to, text, reply, null, e -> { if (e != null) toast(e); });
     }
 
     // ------------------------------------------------------------------ photos
@@ -1071,7 +1565,6 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         }
     }
 
-    /** Activities forward {@code onActivityResult} here; true when consumed. */
     public static boolean onActivityResult(int requestCode, int resultCode, @Nullable android.content.Intent data) {
         if (requestCode != REQ_PHOTO) return false;
         FriendsPanel p = sActive == null ? null : sActive.get();
@@ -1163,18 +1656,137 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         render();
     }
 
-    // ------------------------------------------------------------------ widgets
+    private void openProUpgrade() {
+        new com.kdt.mcgui.DiscordInviteDialog(mCtx, com.kdt.mcgui.DiscordInviteDialog.Kind.DISCORD).show();
+    }
 
-    private LinearLayout card() {
+    // ------------------------------------------------------------------ modern dark glass widgets
+
+    private ImageView roundedAvatar(@Nullable String displayName, @Nullable String username, int sizeDp, boolean isMine, String strokeHex) {
+        ImageView iv = new ImageView(mCtx);
+        iv.setBackground(glassBox("#1B2333", strokeHex, Math.round(sizeDp * 0.25f)));
+        iv.setPadding(dp(1), dp(1), dp(1), dp(1));
+        AvatarLoader.applyRounding(iv, dp(sizeDp) * 0.23f);
+        AvatarLoader.into(iv, displayName, username, isMine);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp));
+        lp.rightMargin = dp(10);
+        iv.setLayoutParams(lp);
+        return iv;
+    }
+
+    private View avatarWithStatusDot(@Nullable String displayName, @Nullable String username, @Nullable Bitmap directFace, int sizeDp, String dotHex, boolean isMine) {
+        FrameLayout frame = new FrameLayout(mCtx);
+        ImageView iv = new ImageView(mCtx);
+        iv.setBackground(glassBox("#1B2333", "#2E3A52", Math.round(sizeDp * 0.25f)));
+        iv.setPadding(dp(1), dp(1), dp(1), dp(1));
+        AvatarLoader.applyRounding(iv, dp(sizeDp) * 0.23f);
+        if (directFace != null) {
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(directFace);
+        } else {
+            AvatarLoader.into(iv, displayName, username, isMine);
+        }
+        frame.addView(iv, new FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+
+        int dotSize = Math.max(dp(9), Math.round(dp(sizeDp) * 0.27f));
+        View dot = new View(mCtx);
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(Color.parseColor(dotHex));
+        dg.setStroke(dp(2), Color.parseColor("#11151E"));
+        dot.setBackground(dg);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dotSize, dotSize, Gravity.END | Gravity.BOTTOM);
+        dlp.rightMargin = -dp(1);
+        dlp.bottomMargin = -dp(1);
+        frame.addView(dot, dlp);
+
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp));
+        flp.rightMargin = dp(11);
+        frame.setLayoutParams(flp);
+        return frame;
+    }
+
+    private LinearLayout glassCard(String fillHex, String strokeHex) {
         LinearLayout c = new LinearLayout(mCtx);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackgroundResource(R.drawable.bg_vl_card);
-        int pad = mCtx.getResources().getDimensionPixelSize(R.dimen.vl_card_pad);
+        c.setBackground(glassBox(fillHex, strokeHex, 16));
+        int pad = dp(14);
         c.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = mCtx.getResources().getDimensionPixelSize(R.dimen.vl_gap);
+        lp.bottomMargin = dp(10);
         c.setLayoutParams(lp);
         return c;
+    }
+
+    private LinearLayout gradientCard(String topHex, String bottomHex, String strokeHex) {
+        LinearLayout c = new LinearLayout(mCtx);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable gd = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor(topHex), Color.parseColor(bottomHex)}
+        );
+        gd.setCornerRadius(dp(16));
+        gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
+        c.setBackground(gd);
+        int pad = dp(14);
+        c.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private LinearLayout glassRow(String fillHex, String strokeHex) {
+        LinearLayout r = hrow();
+        r.setBackground(glassBox(fillHex, strokeHex, 13));
+        r.setPadding(dp(11), dp(9), dp(11), dp(9));
+        return r;
+    }
+
+    private GradientDrawable glassBox(String fillHex, String strokeHex, int radiusDp) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(fillHex));
+        gd.setCornerRadius(dp(radiusDp));
+        gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
+        return gd;
+    }
+
+    private GradientDrawable transparentBox() {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.TRANSPARENT);
+        gd.setCornerRadius(dp(11));
+        return gd;
+    }
+
+    private TextView miniBadge(String text, String bgHex, String strokeHex, String fgHex) {
+        TextView tv = new TextView(mCtx);
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor(fgHex));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setLetterSpacing(0.04f);
+        tv.setBackground(glassBox(bgHex, strokeHex, 6));
+        tv.setPadding(dp(5), dp(1), dp(5), dp(1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(6);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private TextView pillAction(String text, String bgHex, String strokeHex, String fgHex, @Nullable View.OnClickListener l) {
+        TextView t = new TextView(mCtx);
+        t.setText(text);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setTextColor(Color.parseColor(fgHex));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setBackground(glassBox(bgHex, strokeHex, 11));
+        t.setPadding(dp(12), 0, dp(12), 0);
+        CSAnimationEngine.attachPressFeedback(t);
+        if (l != null) t.setOnClickListener(l);
+        return t;
     }
 
     private LinearLayout hrow() {
@@ -1184,14 +1796,6 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(8);
         r.setLayoutParams(lp);
-        return r;
-    }
-
-    private LinearLayout listRow() {
-        LinearLayout r = hrow();
-        r.setBackgroundResource(R.drawable.bg_vl_row);
-        r.setPadding(dp(12), dp(10), dp(12), dp(10));
-        r.setClickable(true);
         return r;
     }
 
@@ -1208,11 +1812,17 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         return v;
     }
 
+    private View gapSmall() {
+        View v = new View(mCtx);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(5), 1));
+        return v;
+    }
+
     private TextView heading(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(color(R.color.vl_text));
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        t.setTextColor(Color.parseColor("#F1F5F9"));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(mCtx, R.font.noto_sans_bold));
         return t;
     }
@@ -1222,7 +1832,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         t.setText(text);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setTextColor(color(R.color.vl_text));
+        t.setTextColor(Color.parseColor("#F1F5F9"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         t.setTypeface(null, Typeface.BOLD);
         return t;
@@ -1231,11 +1841,11 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView body(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(color(R.color.vl_text_dim));
+        t.setTextColor(Color.parseColor("#94A3B8"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        t.setLineSpacing(0, 1.15f);
+        t.setLineSpacing(0, 1.18f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(4);
+        lp.topMargin = dp(5);
         t.setLayoutParams(lp);
         return t;
     }
@@ -1245,8 +1855,20 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         t.setText(text);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setTextColor(color(R.color.vl_text_dim));
+        t.setTextColor(Color.parseColor("#94A3B8"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        return t;
+    }
+
+    private TextView eyebrow(String text) {
+        TextView t = dim(text.toUpperCase(Locale.ROOT));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        t.setLetterSpacing(0.08f);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(Color.parseColor("#64748B"));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        t.setLayoutParams(lp);
         return t;
     }
 
@@ -1265,26 +1887,70 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView pill(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(color(R.color.vl_text_dim));
+        t.setTextColor(Color.parseColor("#CBD5E1"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        t.setBackgroundResource(R.drawable.bg_vl_pill);
+        t.setBackground(glassBox("#1E2638", "#323F59", 99));
         t.setPadding(dp(10), dp(4), dp(10), dp(4));
         return t;
+    }
+
+    private TextView statusBadge(E4mcPublisher p) {
+        int text, colorRes;
+        switch (p.phase()) {
+            case PUBLISHED: text = R.string.host_status_live; colorRes = R.color.vl_ok; break;
+            case STARTING: text = R.string.host_status_connecting; colorRes = R.color.vl_warn; break;
+            case FAILED: text = R.string.host_status_down; colorRes = R.color.vl_bad; break;
+            default: text = R.string.host_status_stopped; colorRes = R.color.vl_text_dim;
+        }
+        TextView t = pill("●  " + mCtx.getString(text));
+        t.setTextColor(color(colorRes));
+        t.setTypeface(null, Typeface.BOLD);
+        return t;
+    }
+
+    private LinearLayout settingRow(int icon, String title, String value, @Nullable String hint, @Nullable View action) {
+        LinearLayout row = glassRow("#171D2B", "#263044");
+        row.addView(iconTile(icon));
+        row.addView(gap());
+        LinearLayout text = vcol();
+        text.addView(strong(title));
+        TextView val = pill(value);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = dp(4);
+        val.setLayoutParams(plp);
+        text.addView(val);
+        if (hint != null && !hint.isEmpty()) text.addView(dim(hint));
+        row.addView(text);
+        if (action != null) {
+            row.addView(gap());
+            row.addView(action);
+        }
+        return row;
+    }
+
+    private View iconTile(int icon) {
+        ImageView iv = new ImageView(mCtx);
+        iv.setImageResource(icon);
+        iv.setBackground(glassBox("#1E2638", "#313E57", 10));
+        iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        iv.setImageTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E2E8F0")));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+        return iv;
     }
 
     private TextView button(String text, int bg, View.OnClickListener l) {
         TextView t = new TextView(mCtx);
         t.setText(text);
         t.setGravity(Gravity.CENTER);
-        // Platinum buttons take dark text; every other button is light text on a raised tile
         boolean platinum = bg == R.drawable.bg_vl_btn_primary;
         t.setTextColor(color(platinum ? R.color.vl_platinum_text : R.color.vl_text));
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         t.setTypeface(null, Typeface.BOLD);
         t.setBackgroundResource(bg);
         t.setMinWidth(dp(44));
-        com.craftstudio.cslauncher.utils.CSAnimationEngine.attachPressFeedback(t);
-        t.setPadding(dp(16), 0, dp(16), 0);
+        CSAnimationEngine.attachPressFeedback(t);
+        t.setPadding(dp(14), 0, dp(14), 0);
         t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)));
         t.setOnClickListener(l);
         return t;
@@ -1292,20 +1958,26 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
 
     private TextView smallButton(String text, int bg, View.OnClickListener l) {
         TextView t = button(text, bg, l);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        t.setPadding(dp(12), 0, dp(12), 0);
-        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
+        t.setPadding(dp(11), 0, dp(11), 0);
+        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
         return t;
     }
 
-    /** Pro features are sold in the Craft Studio Discord: open the community invite popup. */
-    private void openProUpgrade() {
-        new com.kdt.mcgui.DiscordInviteDialog(mCtx, com.kdt.mcgui.DiscordInviteDialog.Kind.DISCORD).show();
+    private static boolean isHostPort(String text) {
+        int i = text.lastIndexOf(':');
+        if (i <= 0 || i == text.length() - 1) return false;
+        try {
+            int port = Integer.parseInt(text.substring(i + 1));
+            return port > 0 && port <= 65535;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private int dp(int v) { return Math.round(v * mDp); }
     private int color(int res) { return ContextCompat.getColor(mCtx, res); }
-    private static boolean isHorizon(@Nullable String engine) { return engine != null && engine.toLowerCase().contains("horizon"); }
+    private static boolean isHorizon(@Nullable String engine) { return engine != null && engine.toLowerCase(Locale.ROOT).contains("horizon"); }
 
     private void copy(@Nullable String text, int toastRes) {
         if (text == null) return;
