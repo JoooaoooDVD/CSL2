@@ -328,3 +328,31 @@ Fix (launcher-side, no mod changes needed):
   FFM-based (`getFunctionAddress`, zero `static native`) — a plain bionic freetype is a
   valid target. `checkHash` is skipped naturally (no `META-INF/linux/arm64/*.sha1`
   exists on the classpath).
+
+### 9.7 VulkanMod follow-up: stale libshaderc.so (`shaderc_compile_options_set_max_id_bound`)
+
+c57e0d8 shipped `libshaderc.so` from a prebuilt AAR that was built from shaderc
+**older than v2026.1** (the tag where `shaderc_compile_options_set_max_id_bound`
+appears — verified against google/shaderc tags: v2025.3 lacks it, v2026.1+ have it).
+VulkanMod 0.6.8+26.1.2 got past VMA (the bionic liblwjgl_vma.so works) and died at
+`Shaderc$Functions.<clinit>` — LWJGL 3.4.x resolves **all 45** shaderc functions at
+class-init and any missing one throws "A required function is missing".
+
+Evidence that45 is the complete real-world surface:
+- LWJGL 3.4.1 and 3.4.3-mojang required lists are byte-identical (45 shaderc +
+  41 glslang + 55 spv).
+- vanilla 26.4 references `util/shaderc/Shaderc` in3 classes (NativeLibrariesBootstrap,
+  GlslCompiler, ShaderSource), `util/shaderc/SPV` only in PipelineValidator (whose
+  validateSPIRV the host agent guts → SPV class never initializes → fuzz/reducer
+  exports never needed), and `util/shaderc/GLSLang` in0 classes.
+- VulkanMod's SPIRVUtils only uses compiler/options/result functions, never
+  set_max_id_bound itself.
+
+Fix (CI, not a committed binary): `android.yml` now builds libshaderc.so from
+shaderc **v2026.3** with the NDK (static shaderc_combined, -fvisibility=default —
+the proven hackfire/Zalith recipe), caches it (`actions/cache`, key includes the
+shaderc tag), and a verify step asserts **all 45** LWJGL-required symbols before
+gradle runs (dry-run validated: fails on the stale binary with exactly
+set_max_id_bound, passes on LWJGL's official full-surface build). The stale
+committed .so was removed from jniLibs so it can never ship again; if the cache
+misses and the build fails, the job fails instead of packaging a broken lib.

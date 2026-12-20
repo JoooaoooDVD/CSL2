@@ -63,6 +63,129 @@ jobs:
       - name: Fetch Horizon engine (JoooaoooDVD/horizon-android, cs-engine-latest)
         run: bash scripts/fetch_horizon_engine.sh
 
+      # VulkanMod and vanilla's LWJGL bindings resolve all 45 shaderc functions against a
+      # single libshaderc.so (GLSLang/SPV would too, but vanilla only touches SPV through
+      # PipelineValidator.validateSPIRV, which the host agent guts, and never touches
+      # GLSLang). The previously committed binary was built from shaderc < v2026.1 and
+      # lacks shaderc_compile_options_set_max_id_bound, so Shaderc$Functions.<clinit>
+      # died with "A required function is missing". Build a fresh one from v2026.3
+      # (bionic, static glslang/SPIRV-Tools, -fvisibility=default = full export surface)
+      # and cache it by tag.
+      - name: Cache libshaderc.so
+        id: cache-shaderc
+        uses: actions/cache@v4
+        with:
+          path: app_cs/src/main/jniLibs/arm64-v8a/libshaderc.so
+          key: libshaderc-arm64-shaderc-v2026.3-r1
+
+      - name: Build libshaderc.so (shaderc v2026.3, Android arm64)
+        if: steps.cache-shaderc.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ -d "$SDK/ndk" ]; then
+            NDK="$(ls -d "$SDK"/ndk/* | sort -V | tail -1)"
+          else
+            NDK="$ANDROID_NDK_ROOT"
+          fi
+          echo "Using NDK: $NDK"
+          ROOT="$GITHUB_WORKSPACE/.shaderc-native"
+          mkdir -p "$ROOT"
+          git clone --depth 1 --branch v2026.3 https://github.com/google/shaderc.git "$ROOT/shaderc"
+          (cd "$ROOT/shaderc" && ./utils/git-sync-deps)
+          cmake -S "$ROOT/shaderc" -B "$ROOT/build" -GNinja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_ANDROID_STL_TYPE=c++_static \
+            -DSHADERC_SKIP_TESTS=ON \
+            -DSHADERC_SKIP_EXAMPLES=ON \
+            -DSHADERC_SKIP_COPYRIGHT_CHECK=ON \
+            -DSHADERC_ENABLE_HLSL=ON \
+            -DSHADERC_ENABLE_COMBINE=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_C_FLAGS="-fvisibility=default -DSHADERC_SHAREDLIB -DSHADERC_IMPLEMENTATION" \
+            -DCMAKE_CXX_FLAGS="-fvisibility=default -DSHADERC_SHAREDLIB -DSHADERC_IMPLEMENTATION"
+          cmake --build "$ROOT/build" --target shaderc_combined -j"$(nproc)"
+          SHADERC_A="$(find "$ROOT/build" -type f -name 'libshaderc_combined.a' -print -quit)"
+          test -n "$SHADERC_A"
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          mkdir -p "$ROOT/out"
+          "$CXX" -shared -fPIC -O2 -static-libstdc++ -fvisibility=default \
+            -Wl,--whole-archive "$SHADERC_A" -Wl,--no-whole-archive \
+            -Wl,-soname,libshaderc.so \
+            -llog -landroid -lz -ldl -lm -latomic \
+            -o "$ROOT/out/libshaderc.so"
+          file "$ROOT/out/libshaderc.so"
+          readelf -d "$ROOT/out/libshaderc.so" | grep NEEDED
+          ! readelf -d "$ROOT/out/libshaderc.so" | grep -q 'libstdc++.so.6'
+          install -D "$ROOT/out/libshaderc.so" app_cs/src/main/jniLibs/arm64-v8a/libshaderc.so
+
+      - name: Verify libshaderc.so exports LWJGL 3.4.x's full shaderc surface
+        shell: bash
+        run: |
+          set -euo pipefail
+          SO=app_cs/src/main/jniLibs/arm64-v8a/libshaderc.so
+          test -f "$SO"
+          SYMS="$(readelf --dyn-syms -W "$SO" | awk '{print $NF}' | sort -u)"
+          MISSING=0
+          while read -r f; do
+            [ -z "$f" ] && continue
+            if ! grep -qx "$f" <<<"$SYMS"; then echo "MISSING: $f"; MISSING=1; fi
+          done <<'LWJGL_SHADERC_REQUIRED'
+          shaderc_assemble_into_spv
+          shaderc_compile_into_preprocessed_text
+          shaderc_compile_into_spv
+          shaderc_compile_into_spv_assembly
+          shaderc_compile_options_add_macro_definition
+          shaderc_compile_options_clone
+          shaderc_compile_options_initialize
+          shaderc_compile_options_release
+          shaderc_compile_options_set_auto_bind_uniforms
+          shaderc_compile_options_set_auto_combined_image_sampler
+          shaderc_compile_options_set_auto_map_locations
+          shaderc_compile_options_set_binding_base
+          shaderc_compile_options_set_binding_base_for_stage
+          shaderc_compile_options_set_forced_version_profile
+          shaderc_compile_options_set_generate_debug_info
+          shaderc_compile_options_set_hlsl_16bit_types
+          shaderc_compile_options_set_hlsl_functionality1
+          shaderc_compile_options_set_hlsl_io_mapping
+          shaderc_compile_options_set_hlsl_offsets
+          shaderc_compile_options_set_hlsl_register_set_and_binding
+          shaderc_compile_options_set_hlsl_register_set_and_binding_for_stage
+          shaderc_compile_options_set_include_callbacks
+          shaderc_compile_options_set_invert_y
+          shaderc_compile_options_set_limit
+          shaderc_compile_options_set_max_id_bound
+          shaderc_compile_options_set_nan_clamp
+          shaderc_compile_options_set_optimization_level
+          shaderc_compile_options_set_preserve_bindings
+          shaderc_compile_options_set_source_language
+          shaderc_compile_options_set_suppress_warnings
+          shaderc_compile_options_set_target_env
+          shaderc_compile_options_set_target_spirv
+          shaderc_compile_options_set_vulkan_rules_relaxed
+          shaderc_compile_options_set_warnings_as_errors
+          shaderc_compiler_initialize
+          shaderc_compiler_release
+          shaderc_get_spv_version
+          shaderc_parse_version_profile
+          shaderc_result_get_bytes
+          shaderc_result_get_compilation_status
+          shaderc_result_get_error_message
+          shaderc_result_get_length
+          shaderc_result_get_num_errors
+          shaderc_result_get_num_warnings
+          shaderc_result_release
+          LWJGL_SHADERC_REQUIRED
+          if [ "$MISSING" -ne 0 ]; then echo "libshaderc.so export verification FAILED"; exit 1; fi
+          echo "OK: all 45 LWJGL-required shaderc functions present in libshaderc.so"
+
       - name: Build Debug .apk
         run: |
           gradle :app_cs:assembleFullDebug
