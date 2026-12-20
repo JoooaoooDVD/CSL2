@@ -356,3 +356,22 @@ gradle runs (dry-run validated: fails on the stale binary with exactly
 set_max_id_bound, passes on LWJGL's official full-surface build). The stale
 committed .so was removed from jniLibs so it can never ship again; if the cache
 misses and the build fails, the job fails instead of packaging a broken lib.
+
+## 9.8 — Vanilla 26.1.2 (no VulkanMod): "EGL: Failed to find support for OpenGL ES 2 or later" → No supported graphics backend
+
+**Reported (device log uploaded_latest2.log):** MC 26.1.2 + Fabric 0.20.1, 77 mods (axolotlclient+fabric-api), NO VulkanMod, LWJGL 3.4.1-snapshot. Flow: `[CS Mobile] Window failed.` → retries (relaxed profile / via EGL) → `First GLFW error: [GLFW 0x10006] EGL: Failed to find support for OpenGL ES 2 or later` (glfw/src/egl_context.c:225) → `BackendCreationException: Driver does not support OpenGL` → `No supported graphics backend was found. - Tried OpenGL:`.
+
+**Architecture trace (this session):**
+1. Renderer setup: `GLESRenderSpec.setupRenderer()` → `JreExec.prepareEgl(library(), nsBypass, use_gles=true, glesVersion)` — the **renderer lib itself IS the EGL implementation** (`libltw.so` / `libgl4es_114.so`); log confirms `JreExec: Loaded EGL libltw.so (in namespace: 0)`. Provider prefs (use_angle/use_system_angle=true) resolve via `getGlesProvider` → SystemAngle unsupported on this device → **NativeGLESProvider** (namespace:0) — irrelevant to which lib answers, since `prepareEgl(library())` gets the RENDERER lib path, not the provider's.
+2. `_glfwLoadEglAndroid()` (android_init.c) = `jreexec_acq_egl_handle()` → **all GLFW egl\* entry points resolve through the shim's handle** (internal.h macros → `_glfw.egl.*`).
+3. `android_reconfigure_context` (android_window.c:394): `jreexec_renderspec.force_gles_context` (set only on prepareEgl SUCCESS) forces `client=GLFW_OPENGL_ES_API, major=override(2|3)` → `chooseEGLConfig` requests `apiBit=EGL_OPENGL_ES2_BIT` (0x4; GLFW never asks for the ES3 bit).
+4. **The observed error string is only produced in the `wrongApiAvailable` branch** → proven: configs exist, pass RGB+WINDOW_BIT filters, but **NONE advertise the requested renderable bit** → the shim's `eglGetConfigAttrib(EGL_RENDERABLE_TYPE)` returns 0/EGL_FALSE (or ES3-only 0x40) → `usableCount==0` → `EGL: Failed to find support for OpenGL ES 2 or later`. Desktop-GL message ("Failed to find support for OpenGL") was NOT printed ⇒ `client==ES` ⇒ force_gles active ⇒ prepareEgl succeeded (also excludes "no shim loaded" theories).
+
+**Not a regression from recent work:** d488737/50cd970/c57e0d8 touch jniLibs, JavaRunner props (`org.lwjgl.librarypath`/`shaderc.libname` only affect LWJGL Java-side native resolution, not native `dlopen("libEGL.so")`/shim handles) and CI. glfw/ + jreexec/ untouched since the squash root. Failure = pre-existing **OpenLTW-shim ↔ GLFW chooseConfig contract gap**, first surfaced by running vanilla (GL path) — VulkanMod runs take the Vulkan window path (never calls chooseEGLConfig), and 26.3/26.4 use lwjgl-sdl (different EGL request code path) so both were unaffected.
+
+**Fix (this session, `glfw/`):**
+- `internal.h`: added `#define EGL_OPENGL_ES3_BIT_KHR 0x0040` (constants are hand-defined in this tree; no system EGL headers).
+- `egl_context.c` `chooseEGLConfig`: read `EGL_RENDERABLE_TYPE` via `eglGetConfigAttrib` (checking the return; failure → 0). For `client==ES && major>1`: accept the config when `renderable==0` OR it carries any of ES/ES2/**ES3** bits (shim-created ES contexts are valid regardless of the advertised bit). All other cases (desktop-GL requests, ES1) keep the original strict `apiBit` check → zero behavior change for healthy implementations (system EGL/GL4ES report 0x4 and were already accepted).
+- Why this is safe: the check only ever rejected configs in scenarios that were already 100% broken; 26.3+/SDL and Vulkan paths never enter this function.
+
+**Device test plan:** install CI APK → same instance (axolotlclient 26.1.2) WITHOUT VulkanMod → expect window creation → main menu. If a NEW error appears after chooseConfig (e.g. `eglCreateContext`/NATIVE_VISUAL_ID on the shim), iterate from the next log line — those are downstream of this fix.

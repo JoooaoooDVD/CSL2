@@ -169,7 +169,27 @@ static GLFWbool chooseEGLConfig(const _GLFWctxconfig* ctxconfig,
         }
 #endif // _GLFW_X11
 
-        if (!(getEGLConfigAttrib(n, EGL_RENDERABLE_TYPE) & apiBit))
+        EGLint renderable = 0;
+        if (!eglGetConfigAttrib(_glfw.egl.display, n, EGL_RENDERABLE_TYPE, &renderable))
+            renderable = 0;
+
+        if (ctxconfig->client == GLFW_OPENGL_ES_API && ctxconfig->major > 1)
+        {
+            // GLES wrapper shims (OpenLTW/GL4ES, loaded by JreExec.prepareEgl as
+            // the EGL implementation) may leave EGL_RENDERABLE_TYPE unimplemented
+            // (EGL_FALSE / 0) or advertise only the ES3 bit, while still creating
+            // the ES context requested via jreexec_renderspec.force_gles_context.
+            // Rejecting those configs breaks the pre-26.3 GLFW window path with
+            // "EGL: Failed to find support for OpenGL ES 2 or later", so accept
+            // them when an ES >= 2 context was asked for.
+            if (renderable != 0 &&
+                !(renderable & (EGL_OPENGL_ES_BIT | EGL_OPENGL_ES2_BIT | EGL_OPENGL_ES3_BIT_KHR)))
+            {
+                wrongApiAvailable = GLFW_TRUE;
+                continue;
+            }
+        }
+        else if (!(renderable & apiBit))
         {
             wrongApiAvailable = GLFW_TRUE;
             continue;
