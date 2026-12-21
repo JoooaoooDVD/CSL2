@@ -176,76 +176,46 @@ public final class CSAnimationEngine {
     /** Forward: the new screen comes in from the end edge over a short distance with a fade */
     @NonNull
     public static androidx.transition.Transition makeFragmentForwardEnter() {
-        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
-        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
-        ShortSlideX slide = new ShortSlideX(SCREEN_SHIFT_DP);
-        slide.setDuration(DURATION_NORMAL + 40L);
-        slide.setInterpolator(ENTER);
-        androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.IN);
-        fade.setDuration(DURATION_FAST + 40L);
-        fade.setInterpolator(STANDARD);
-        set.addTransition(slide);
-        set.addTransition(fade);
-        return set;
+        return new SafeSlideFade(true, SCREEN_SHIFT_DP, DURATION_NORMAL + 20L, ENTER);
     }
 
-    /** Forward: the old screen drifts gently left and fades out smoothly */
+    /** Forward: the old screen drifts gently left and fades out smoothly (no overlay copy) */
     @NonNull
     public static androidx.transition.Transition makeFragmentForwardExit() {
-        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
-        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
-        ShortSlideX slide = new ShortSlideX(-SCREEN_SHIFT_DP * 0.45f);
-        slide.setDuration(180L);
-        slide.setInterpolator(EXIT);
-        androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.OUT);
-        fade.setDuration(150L);
-        fade.setInterpolator(EXIT);
-        set.addTransition(slide);
-        set.addTransition(fade);
-        return set;
+        return new SafeSlideFade(false, -SCREEN_SHIFT_DP * 0.45f, 170L, EXIT);
     }
 
-    /** Back: the screen underneath glides back from depth and fades in */
+    /** Back: the screen underneath glides back from depth and fades in (no overlay copy) */
     @NonNull
     public static androidx.transition.Transition makeFragmentBackEnter() {
-        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
-        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
-        ShortSlideX slide = new ShortSlideX(-SCREEN_SHIFT_DP * 0.45f);
-        slide.setDuration(240L);
-        slide.setInterpolator(ENTER);
-        androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.IN);
-        fade.setDuration(180L);
-        fade.setInterpolator(STANDARD);
-        set.addTransition(slide);
-        set.addTransition(fade);
-        return set;
+        return new SafeSlideFade(true, -SCREEN_SHIFT_DP * 0.45f, 220L, ENTER);
     }
 
-    /** Back: the top screen slips back toward the end edge and fades */
+    /** Back: the top screen slips back toward the end edge and fades (no overlay copy) */
     @NonNull
     public static androidx.transition.Transition makeFragmentBackExit() {
-        androidx.transition.TransitionSet set = new androidx.transition.TransitionSet();
-        set.setOrdering(androidx.transition.TransitionSet.ORDERING_TOGETHER);
-        ShortSlideX slide = new ShortSlideX(SCREEN_SHIFT_DP * 0.7f);
-        slide.setDuration(180L);
-        slide.setInterpolator(EXIT);
-        androidx.transition.Fade fade = new androidx.transition.Fade(androidx.transition.Fade.OUT);
-        fade.setDuration(DURATION_FAST);
-        fade.setInterpolator(EXIT);
-        set.addTransition(slide);
-        set.addTransition(fade);
-        return set;
+        return new SafeSlideFade(false, SCREEN_SHIFT_DP * 0.7f, 170L, EXIT);
     }
 
     /**
-     * Fragment visibility transition that moves a view a short, fixed distance along X
-     * (RTL aware) instead of a full screen width like {@code Slide}. Translation only -
-     * GPU-composited, no layout pass, and the view always ends at translationX = 0.
+     * Crash-safe GPU-composited fragment slide + fade transition.
+     *
+     * <p>Extends {@link androidx.transition.Transition} directly (NOT {@code Visibility}), so
+     * AndroidX never calls {@code TransitionUtils.copyViewImage()} → {@code ViewGroupOverlay.add()}
+     * → {@code AdapterView.removeView()}, which crashes with {@code UnsupportedOperationException}
+     * on fragments containing {@code Spinner} / {@code ListView} / {@code GridView}.</p>
      */
-    private static final class ShortSlideX extends androidx.transition.Visibility {
+    private static final class SafeSlideFade extends androidx.transition.Transition {
+        private static final String PROP_VISIBLE = "cs:safe:visible";
+        private final boolean mEntering;
         private final float mShiftDp;
 
-        ShortSlideX(float shiftDp) { mShiftDp = shiftDp; }
+        SafeSlideFade(boolean entering, float shiftDp, long durationMs, @NonNull Interpolator interpolator) {
+            mEntering = entering;
+            mShiftDp = shiftDp;
+            setDuration(durationMs);
+            setInterpolator(interpolator);
+        }
 
         private float shift(@NonNull View view) {
             float px = mShiftDp * view.getResources().getDisplayMetrics().density;
@@ -253,29 +223,79 @@ public final class CSAnimationEngine {
             return rtl ? -px : px;
         }
 
-        @Override
-        public android.animation.Animator onAppear(ViewGroup sceneRoot, View view,
-                androidx.transition.TransitionValues startValues, androidx.transition.TransitionValues endValues) {
-            if (view == null) return null;
-            float from = shift(view);
-            view.setTranslationX(from);
-            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, from, 0f);
-            a.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator animation) { view.setTranslationX(0f); }
-            });
-            return a;
+        private static boolean isUnsafeTarget(@NonNull ViewGroup sceneRoot, @Nullable View view) {
+            if (view == null) return true;
+            if (view instanceof android.widget.AdapterView
+                    || view.getParent() instanceof android.widget.AdapterView) return true;
+            // Animate ONLY the fragment's root view (direct child of sceneRoot) so nested
+            // children never double-translate or stack alpha, and AdapterViews are never touched.
+            return view.getParent() != sceneRoot;
         }
 
         @Override
-        public android.animation.Animator onDisappear(ViewGroup sceneRoot, View view,
-                androidx.transition.TransitionValues startValues, androidx.transition.TransitionValues endValues) {
-            if (view == null) return null;
-            float to = shift(view);
-            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, 0f, to);
-            a.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator animation) { view.setTranslationX(0f); }
-            });
-            return a;
+        public void captureStartValues(@NonNull androidx.transition.TransitionValues transitionValues) {
+            transitionValues.values.put(PROP_VISIBLE, transitionValues.view.getVisibility() == View.VISIBLE);
+        }
+
+        @Override
+        public void captureEndValues(@NonNull androidx.transition.TransitionValues transitionValues) {
+            transitionValues.values.put(PROP_VISIBLE, transitionValues.view.getVisibility() == View.VISIBLE);
+        }
+
+        @Override
+        @Nullable
+        public android.animation.Animator createAnimator(
+                @NonNull ViewGroup sceneRoot,
+                @Nullable androidx.transition.TransitionValues startValues,
+                @Nullable androidx.transition.TransitionValues endValues
+        ) {
+            if (mEntering) {
+                if (endValues == null || isUnsafeTarget(sceneRoot, endValues.view)) return null;
+                boolean wasVis = startValues != null && Boolean.TRUE.equals(startValues.values.get(PROP_VISIBLE));
+                boolean isVis = Boolean.TRUE.equals(endValues.values.get(PROP_VISIBLE));
+                if (!isVis || (startValues != null && wasVis)) return null;
+                final View view = endValues.view;
+                final float fromX = shift(view);
+                view.setTranslationX(fromX);
+                view.setAlpha(0f);
+                android.animation.ObjectAnimator tx = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, fromX, 0f);
+                android.animation.ObjectAnimator al = android.animation.ObjectAnimator.ofFloat(view, View.ALPHA, 0f, 1f);
+                android.animation.AnimatorSet set = new android.animation.AnimatorSet();
+                set.playTogether(tx, al);
+                set.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator animation) {
+                        view.setTranslationX(0f);
+                        view.setAlpha(1f);
+                    }
+                    @Override public void onAnimationCancel(android.animation.Animator animation) {
+                        view.setTranslationX(0f);
+                        view.setAlpha(1f);
+                    }
+                });
+                return set;
+            } else {
+                if (startValues == null || isUnsafeTarget(sceneRoot, startValues.view)) return null;
+                boolean wasVis = Boolean.TRUE.equals(startValues.values.get(PROP_VISIBLE));
+                boolean isVis = endValues != null && Boolean.TRUE.equals(endValues.values.get(PROP_VISIBLE));
+                if (!wasVis || isVis) return null;
+                final View view = startValues.view;
+                final float toX = shift(view);
+                android.animation.ObjectAnimator tx = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_X, 0f, toX);
+                android.animation.ObjectAnimator al = android.animation.ObjectAnimator.ofFloat(view, View.ALPHA, 1f, 0f);
+                android.animation.AnimatorSet set = new android.animation.AnimatorSet();
+                set.playTogether(tx, al);
+                set.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator animation) {
+                        view.setTranslationX(0f);
+                        view.setAlpha(1f);
+                    }
+                    @Override public void onAnimationCancel(android.animation.Animator animation) {
+                        view.setTranslationX(0f);
+                        view.setAlpha(1f);
+                    }
+                });
+                return set;
+            }
         }
     }
 
