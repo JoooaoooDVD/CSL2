@@ -1654,6 +1654,15 @@
     <!-- Discord presence preview row -->
     <string name="preference_discord_preview_title">Preview the Discord card</string>
     <string name="preference_discord_preview_desc">See exactly what your friends see, live</string>
+    <!-- External Music Bridge (CS Client) -->
+    <string name="preference_external_media_title">External music overlay (Spotify / YouTube Music / YouTube)</string>
+    <string name="preference_external_media_desc">Opt-in only. Reads MediaSession metadata &amp; artwork (never notification text or audio). In-game YouTube search submits queries to YouTube Data API v3.</string>
+    <string name="preference_external_media_access_title">Open Notification Access Settings</string>
+    <string name="preference_external_media_access_desc">Required by Android so CS Media Bridge can read active MediaSession metadata</string>
+    <string name="media_bridge_consent_title">External Music Bridge</string>
+    <string name="media_bridge_consent_body">Android\'s Notification Access permission is broad, so this bridge is off by default.\n\nCSMediaListener implements NO notification content handlers and captures NO audio or tokens. It only queries active MediaSessions for Spotify, YouTube Music, and YouTube to share track title, artist, position, duration, and artwork with CS Client.\n\nLocal music never needs Notification Access. The optional in-game YouTube search in CSPlayer submits search queries to Google\'s YouTube Data API v3.</string>
+    <string name="media_bridge_consent_enable">Enable</string>
+    <string name="media_bridge_consent_enable_settings">Enable &amp; Open Settings</string>
     <!-- Crash auto fix -->
     <string name="gc_subtitle">We analyzed the game logs and found a possible problem.</string>
     <string name="gc_subtitle_analyzing">Analyzing the game logs\u2026</string>

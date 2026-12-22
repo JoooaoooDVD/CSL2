@@ -128,6 +128,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
     private ResourceBrowserPopup mResourceBrowser;
+    private File mPlayerSessionDir;
+    private dev.cs.launcher.CSPlayer mCsPlayer;
     private com.craftstudio.cslauncher.friends.ui.FriendsPopup mVirtualLan;
     /** CS Friends while playing: invites / requests / messages show as in-game banners. */
     private final com.craftstudio.cslauncher.friends.FriendsClient.Listener mFriendsListener = new com.craftstudio.cslauncher.friends.FriendsClient.Listener() {
@@ -199,7 +201,21 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         Intent gameServiceIntent = new Intent(this, GameService.class);
         // Start the service a bit early
         ContextCompat.startForegroundService(this, gameServiceIntent);
+        // Private per-launch session directory shared by :launcher (CSMediaListener), :game (CSPlayer), and JVM (CS_PLAYER_DIR).
+        mPlayerSessionDir = new File(getCacheDir(), "yt-" + java.util.UUID.randomUUID());
+        //noinspection ResultOfMethodCallIgnored
+        mPlayerSessionDir.mkdirs();
+        String playerDirPath = mPlayerSessionDir.getAbsolutePath();
+        com.craftstudio.cslauncher.utils.jre.JavaRunner.setCsPlayerDir(playerDirPath);
+        try {
+            android.system.Os.setenv("CS_PLAYER_DIR", playerDirPath, true);
+        } catch (Throwable ignored) {}
         initLayout(R.layout.activity_basemain);
+        mCsPlayer = new dev.cs.launcher.CSPlayer(
+                this, mPlayerSessionDir, com.craftstudio.cslauncher.BuildConfig.YOUTUBE_API_KEY);
+        if (com.craftstudio.cslauncher.media.CsMediaBridgeService.isSupported()) {
+            com.craftstudio.cslauncher.media.CsMediaBridgeService.start(this, mPlayerSessionDir);
+        }
 
         // Discord presence is owned by this process from now on (the launcher released it)
         com.craftstudio.cslauncher.discord.DiscordPresenceManager.getInstance(this)
@@ -417,6 +433,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         ContextExecutor.setActivity(this);
         if(PREF_ENABLE_GYRO) mGyroControl.enable();
         PLATFORM.setHovered(true);
+        if (mCsPlayer != null) mCsPlayer.resume();
     }
 
     @Override
@@ -431,6 +448,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             mQuickSettingSideDialog.cancel();
         }
         PLATFORM.setHovered(false);
+        if (mCsPlayer != null) mCsPlayer.pause();
         super.onPause();
     }
 
@@ -451,6 +469,18 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         com.craftstudio.cslauncher.friends.FriendsClient.get().removeListener(mFriendsListener);
         com.craftstudio.cslauncher.record.CleanRecorderService.setListener(null);
         if (isFinishing()) {
+            com.craftstudio.cslauncher.media.CsMediaBridgeService.stop(this);
+            if (mCsPlayer != null) {
+                mCsPlayer.destroy();
+                mCsPlayer = null;
+            }
+            if (mPlayerSessionDir != null) {
+                try {
+                    org.apache.commons.io.FileUtils.deleteQuietly(mPlayerSessionDir);
+                } catch (Throwable ignored) {}
+                mPlayerSessionDir = null;
+            }
+            com.craftstudio.cslauncher.utils.jre.JavaRunner.setCsPlayerDir(null);
             com.craftstudio.cslauncher.record.CleanRecorderService.stop(this);
             com.craftstudio.cslauncher.stats.PlayTimeTracker.endSession();
             com.craftstudio.cslauncher.discord.DiscordPresenceManager.getInstance(this).onGameExiting();

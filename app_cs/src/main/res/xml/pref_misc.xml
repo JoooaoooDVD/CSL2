@@ -85,6 +85,19 @@
             android:summary="@string/preference_discord_preview_desc"
             android:title="@string/preference_discord_preview_title"
             android:widgetLayout="@layout/view_chevron" />
+        <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
+            android:widgetLayout="@layout/preference_widget_material_switch"
+            android:defaultValue="false"
+            android:icon="@drawable/ic_cs_sound"
+            android:key="externalMediaBridge"
+            android:summary="@string/preference_external_media_desc"
+            android:title="@string/preference_external_media_title" />
+        <Preference android:layout="@layout/item_setting_row"
+            android:icon="@drawable/ic_px_manifest_check"
+            android:key="externalMediaAccess"
+            android:summary="@string/preference_external_media_access_desc"
+            android:title="@string/preference_external_media_access_title"
+            android:widgetLayout="@layout/view_chevron" />
     </PreferenceCategory>
 
     <PreferenceCategory android:layout="@layout/item_settings_section" android:title="@string/tut_pref_category">

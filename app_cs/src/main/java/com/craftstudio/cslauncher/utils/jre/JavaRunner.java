@@ -27,6 +27,11 @@ import java.util.Objects;
 import java.util.TimeZone;
 
 public class JavaRunner {
+    private static volatile String sCsPlayerDir;
+
+    public static void setCsPlayerDir(String path) {
+        sCsPlayerDir = path;
+    }
 
     private static boolean getCacioJavaArgs(List<String> javaArgList, boolean isJava8) {
         // Caciocavallo config AWT-enabled version
@@ -237,6 +242,10 @@ public class JavaRunner {
             Os.setenv("JAVA_HOME", jreHome.getAbsolutePath(), true);
             Os.setenv("HOME", Tools.DIR_GAME_HOME, true);
             Os.setenv("TMPDIR", Tools.DIR_CACHE.getAbsolutePath(), true);
+            String playerDir = sCsPlayerDir;
+            if (playerDir != null && !playerDir.isEmpty()) {
+                Os.setenv("CS_PLAYER_DIR", playerDir, true);
+            }
         }catch (ErrnoException e) {
             throw new RuntimeException(e);
         }

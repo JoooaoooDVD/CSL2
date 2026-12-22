@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-sdk tools:overrideLibrary="dev.cs.launcher.media" />
+
     <uses-feature android:glEsVersion="0x00020000" />
     <uses-feature
         android:name="android.hardware.type.pc"
@@ -211,6 +213,8 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Voice call session with CS Friends using microphone and Firebase signaling."/>
         </service>
+        <service android:name=".media.CsMediaBridgeService"
+            android:exported="false" />
         <!-- Horizon engine (Rust, Minecraft Java 26.3) — hosted as a NativeActivity in its own
              process. CS Launcher stays the launcher: HorizonLaunch builds the request, the engine
              exits the process when the player leaves. Library/assets are fetched at build time by
