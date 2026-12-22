@@ -99,14 +99,6 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private final TextView mReplyTitle, mReplyBody;
 
     private final FriendsClient mClient = FriendsClient.get();
-    private final CallManager.Listener mCallListener = mgr -> {
-        if (mShown) {
-            if (mgr.state() == CallManager.State.INCOMING) {
-                try { CallOverlayDialog.show(mHost.activity()); } catch (Throwable ignored) {}
-            }
-            if (mChatWith == null && mTab != TAB_GLOBAL) render();
-        }
-    };
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final ExecutorService mGlobalIo = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "cs-fp-global");
@@ -131,6 +123,15 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             if (!mShown || mTab != TAB_GLOBAL || mChatWith != null) return;
             fetchGlobalMessages(false);
             mMain.postDelayed(this, GLOBAL_REFRESH_MS);
+        }
+    };
+
+    private final CallManager.Listener mCallListener = mgr -> {
+        if (mShown) {
+            if (mgr.state() == CallManager.State.INCOMING) {
+                try { CallOverlayDialog.show(mHost.activity()); } catch (Throwable ignored) {}
+            }
+            if (mChatWith == null && mTab != TAB_GLOBAL) render();
         }
     };
 
