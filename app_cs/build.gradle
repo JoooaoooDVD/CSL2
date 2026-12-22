@@ -43,24 +43,6 @@ def getCFApiKey = {
     return '$2a$10$wLCvTW6//Mw.DrPvRLkRGOuDsxaOAMgaZ28tP1ZPxc29jFHFzahEy'
 }
 
-def getYoutubeApiKey = {
-    String key = System.getenv("YOUTUBE_DATA_API_KEY")
-    if (key != null && !key.trim().isEmpty()) return key.trim()
-    def propKey = project.findProperty("csYoutubeKey")?.toString()
-    if (propKey != null && !propKey.trim().isEmpty()) return propKey.trim()
-    File localProps = rootProject.file("local.properties")
-    if (localProps.canRead() && localProps.isFile()) {
-        for (String line : localProps.readLines()) {
-            String trimmed = line.trim()
-            if (trimmed.startsWith("cs.youtube.apiKey=")) {
-                String val = trimmed.substring("cs.youtube.apiKey=".length()).trim()
-                if (!val.isEmpty()) return val
-            }
-        }
-    }
-    return ""
-}
-
 configurations {
     instrumentedClasspath {
         canBeConsumed = false
@@ -117,8 +99,6 @@ android {
         multiDexEnabled false //important
         resValue 'string', 'curseforge_api_key', getCFApiKey()
         resValue 'string', 'group_id', 'git.artdeell'
-        String ytKeyEsc = getYoutubeApiKey().replace("\\", "\\\\").replace("\"", "\\\"")
-        buildConfigField 'String', 'YOUTUBE_API_KEY', '"' + ytKeyEsc + '"'
         def csAbi = project.findProperty("csAbi")?.toString()?.trim()
         if (csAbi) {
             ndk {
