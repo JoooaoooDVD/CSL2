@@ -62,6 +62,16 @@ public abstract class GLESRenderSpec implements RenderSpec {
         public String library() {
             return "libltw.so";
         }
+        public void setupEnvironment(Context context, Map<String, String> envMap) {
+            super.setupEnvironment(context, envMap);
+            // Help OpenLTW stay stable on modern MC (1.21.5+ / 1.21.11 / 26.x)
+            envMap.put("LIBGL_ES", "3");
+            envMap.put("LTW_GL_ERROR_SUPPRESS", "1");
+            envMap.put("allow_higher_compat_version", "true");
+            envMap.put("force_glsl_extensions_warn", "true");
+            envMap.put("allow_glsl_extension_directive_midshader", "true");
+            envMap.put("LIBGL_NOERROR", "1");
+        }
         protected int glesVersion() {
             return 3;
         }

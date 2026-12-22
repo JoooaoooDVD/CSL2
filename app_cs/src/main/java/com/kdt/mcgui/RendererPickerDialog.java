@@ -161,6 +161,8 @@ public class RendererPickerDialog extends CSPopupDialog {
 
     private static Info infoFor(String id) {
         switch (id) {
+            case "auto":
+                return new Info(R.drawable.rp_icon_auto, R.string.rp_desc_auto, R.string.rp_ver_all, R.string.rp_tag_recommended, TAG_GOOD);
             case "opengles2":
                 return new Info(R.drawable.rp_icon_gl4es, R.string.rp_desc_gl4es, R.string.rp_ver_upto_1214, R.string.rp_tag_recommended, TAG_GOOD);
             case "opengles3_ltw":

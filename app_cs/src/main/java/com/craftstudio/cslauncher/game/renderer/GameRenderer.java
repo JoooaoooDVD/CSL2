@@ -1,5 +1,6 @@
 package com.craftstudio.cslauncher.game.renderer;
 
+import static com.craftstudio.cslauncher.game.renderer.def.Renderers.AUTO_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.FREEDRENO_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.GL4ES_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.LEGACYZINK_RENDERER;
@@ -16,8 +17,15 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 
+import com.craftstudio.cslauncher.Architecture;
 import com.craftstudio.cslauncher.Logger;
+import com.craftstudio.cslauncher.R;
 import com.craftstudio.cslauncher.Tools;
+import com.craftstudio.cslauncher.utils.GpuUtils;
+import com.craftstudio.cslauncher.utils.JREUtils;
+import com.craftstudio.cslauncher.utils.jre.GameRunner;
+import androidx.annotation.Nullable;
+import java.io.File;
 import com.craftstudio.cslauncher.game.renderer.impl.GLESRenderSpec;
 import com.craftstudio.cslauncher.game.renderer.impl.MesaRenderSpec;
 import com.craftstudio.cslauncher.game.renderer.impl.MobileGluesRenderSpec;
@@ -64,7 +72,9 @@ public class GameRenderer {
      * @return RenderSpec instance if found, null otherwise
      */
     public static RenderSpec getKnownRenderer(String renderer) {
+        if (renderer == null) return null;
         switch (renderer) {
+            case AUTO_RENDERER: return new AutoRenderSpec();
             // For compatibility
             case "opengles2_4":
             case "opengles2_5":
@@ -161,6 +171,121 @@ public class GameRenderer {
             return getKnownRenderer(FALLBACK_RENDERER).setupRenderer();
         }
         return true;
+    }
+
+    /**
+     * Pseudo-spec displayed as "Auto" in the renderer picker. Resolved to a real renderer
+     * at launch time via {@link #resolveAutoRenderer(Context, String, File)}.
+     */
+    public static class AutoRenderSpec implements RenderSpec {
+        @Override public boolean compatibleDevice(Context context) { return true; }
+        @Override public String name() { return "Auto"; }
+        @Override public int displayName() { return R.string.mcl_setting_renderer_auto; }
+        @Override public String tag() { return AUTO_RENDERER; }
+        @Override public String library() { return ""; }
+        @Override public void setupEnvironment(Context context, Map<String, String> envMap) {}
+        @Override public boolean setupRenderer() { return false; }
+    }
+
+    /**
+     * Picks the best crash-free renderer for the given Minecraft version and device hardware.
+     * On MC 1.21.11 / 26.x, prioritizes Zink (Vulkan 4.6 Core) -> MobileGlues -> CSGE -> Freedreno
+     * before OpenLTW to avoid known LTW OpenGL context/shader crashes.
+     */
+    public static String resolveAutoRenderer(Context ctx, @Nullable String versionId, @Nullable File gamedir) {
+        boolean is32Bit = Architecture.is32BitsDevice();
+        boolean hasVulkan = GpuUtils.checkVulkanSupport(ctx.getPackageManager());
+        boolean isAdreno = GpuUtils.getGlInfo().isAdreno();
+        int totalRamMb = Tools.getTotalDeviceMemory(ctx);
+        boolean hasMesa = android.os.Build.VERSION.SDK_INT >= 29 && hasLib("libEGL_mesa.so");
+        boolean hasMg = hasLib("libmobileglues.so");
+        boolean hasCsge = hasLib("libcsge.so");
+        boolean hasLtw = JREUtils.getDetectedVersion() >= 3 && hasLib("libltw.so");
+        boolean hasSodium = gamedir != null && GameRunner.hasSodium(gamedir);
+        boolean hasAngelica = gamedir != null && GameRunner.hasAngelica(gamedir);
+
+        int[] ver = parseMcVersion(versionId);
+        int maj = ver[0], min = ver[1], pat = ver[2];
+        // On MC 26.x / 1.21.11+, check hasSodium safely via public GameRunner.hasSodium
+        boolean isUltraModern = maj >= 26 || (maj == 1 && (min > 21 || (min == 21 && pat >= 11)));
+        boolean is1215Plus = isUltraModern || (maj == 1 && (min > 21 || (min == 21 && pat >= 5)));
+        boolean is117Plus = is1215Plus || (maj == 1 && min >= 17);
+
+        String picked;
+        if (isUltraModern) {
+            if (!is32Bit && hasVulkan && hasMesa && (isAdreno || totalRamMb >= 5120)) picked = ZINK_RENDERER;
+            else if (hasMg && JREUtils.getDetectedVersion() >= 3) picked = MOBILEGLUES_RENDERER;
+            else if (hasCsge && JREUtils.getDetectedVersion() >= 3) picked = CSGE_RENDERER;
+            else if (!is32Bit && isAdreno && hasMesa) picked = FREEDRENO_RENDERER;
+            else if (hasLtw) picked = LTW_RENDERER;
+            else picked = GL4ES_RENDERER;
+        } else if (is117Plus) {
+            if (is32Bit) {
+                if (hasMg) picked = MOBILEGLUES_RENDERER;
+                else if (hasCsge) picked = CSGE_RENDERER;
+                else if (hasLtw) picked = LTW_RENDERER;
+                else picked = GL4ES_RENDERER;
+            } else if (hasSodium || is1215Plus) {
+                if (hasMg) picked = MOBILEGLUES_RENDERER;
+                else if (hasCsge) picked = CSGE_RENDERER;
+                else if (hasVulkan && hasMesa && isAdreno) picked = ZINK_RENDERER;
+                else if (hasLtw) picked = LTW_RENDERER;
+                else picked = GL4ES_RENDERER;
+            } else {
+                if (hasMg) picked = MOBILEGLUES_RENDERER;
+                else if (hasLtw) picked = LTW_RENDERER;
+                else if (hasCsge) picked = CSGE_RENDERER;
+                else if (hasVulkan && hasMesa && isAdreno) picked = ZINK_RENDERER;
+                else picked = GL4ES_RENDERER;
+            }
+        } else {
+            // MC <= 1.16.5 (compat GL 2.1/3.0 context)
+            if (hasAngelica && hasLtw) picked = LTW_RENDERER;
+            else if (hasAngelica && hasMg) picked = MOBILEGLUES_RENDERER;
+            else picked = GL4ES_RENDERER;
+        }
+
+        // Verify the picked renderer reports compatibleDevice, else fall back cleanly
+        RenderSpec spec = getKnownRenderer(picked);
+        if (spec == null || !spec.compatibleDevice(ctx)) {
+            picked = hasMg ? MOBILEGLUES_RENDERER : (hasLtw ? LTW_RENDERER : GL4ES_RENDERER);
+        }
+        String summary = "[AutoRenderer] MC=" + (versionId == null ? "?" : versionId)
+                + " | arch=" + (is32Bit ? "arm32" : "arm64")
+                + " | adreno=" + isAdreno + " | vulkan=" + hasVulkan
+                + " | ram=" + totalRamMb + "MB -> " + picked;
+        Log.i(TAG, summary);
+        Logger.appendToLog(summary);
+        return picked;
+    }
+
+    /** True for Minecraft 1.21.11+ or 26.x+ where OpenLTW frequently fails OpenGL context/shaders. */
+    public static boolean isUltraModernMc(@Nullable String versionId) {
+        int[] ver = parseMcVersion(versionId);
+        return ver[0] >= 26 || (ver[0] == 1 && (ver[1] > 21 || (ver[1] == 21 && ver[2] >= 11)));
+    }
+
+    private static boolean hasLib(String name) {
+        return Tools.NATIVE_LIB_DIR != null && new File(Tools.NATIVE_LIB_DIR, name).exists();
+    }
+
+    /** Extracts [major, minor, patch] from version IDs like "fabric-loader-0.20.1-26.1.2" or "1.21.11". */
+    private static int[] parseMcVersion(@Nullable String id) {
+        if (id == null || id.isEmpty()) return new int[]{1, 20, 0};
+        java.util.regex.Matcher m26 = java.util.regex.Pattern.compile("(^|[^0-9])(2[6-9]|[3-9][0-9])\\.(\\d+)(?:\\.(\\d+))?").matcher(id);
+        if (m26.find()) {
+            return new int[]{safeInt(m26.group(2)), safeInt(m26.group(3)), safeInt(m26.group(4))};
+        }
+        java.util.regex.Matcher m1 = java.util.regex.Pattern.compile("(^|[^0-9])1\\.(\\d+)(?:\\.(\\d+))?").matcher(id);
+        if (m1.find()) {
+            return new int[]{1, safeInt(m1.group(2)), safeInt(m1.group(3))};
+        }
+        return new int[]{1, 20, 0};
+    }
+
+    private static int safeInt(@Nullable String s) {
+        if (s == null || s.isEmpty()) return 0;
+        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return 0; }
     }
 
     /**

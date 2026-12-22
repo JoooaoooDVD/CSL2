@@ -1,5 +1,6 @@
 package com.craftstudio.cslauncher.game.renderer;
 
+import static com.craftstudio.cslauncher.game.renderer.def.Renderers.AUTO_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.FREEDRENO_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.GL4ES_RENDERER;
 import static com.craftstudio.cslauncher.game.renderer.def.Renderers.LEGACYZINK_RENDERER;
@@ -43,7 +44,7 @@ public class RendererCache {
         Resources resources = context.getResources();
         // This is the list that controls em all!
         String[] renderers = {
-                GL4ES_RENDERER, LTW_RENDERER, ZINK_RENDERER, FREEDRENO_RENDERER, MESA_RENDERER, MESA_RENDERER_EXT, LEGACYZINK_RENDERER, MOBILEGLUES_RENDERER, CSGE_RENDERER, SFPEW_RENDERER
+                AUTO_RENDERER, GL4ES_RENDERER, LTW_RENDERER, ZINK_RENDERER, FREEDRENO_RENDERER, MESA_RENDERER, MESA_RENDERER_EXT, LEGACYZINK_RENDERER, MOBILEGLUES_RENDERER, CSGE_RENDERER, SFPEW_RENDERER
         };
         ArrayList<String> rendererIds = new ArrayList<>(renderers.length);
         ArrayList<String> rendererNames = new ArrayList<>(rendererIds);

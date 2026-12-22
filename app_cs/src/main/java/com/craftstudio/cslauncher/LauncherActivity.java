@@ -619,9 +619,19 @@ public class LauncherActivity extends BaseActivity {
         mStorageSetupDialog.show();
     }
 
+    private final com.craftstudio.cslauncher.friends.call.CallManager.Listener mIncomingCallListener = mgr -> {
+        if (mgr.state() == com.craftstudio.cslauncher.friends.call.CallManager.State.INCOMING && !isFinishing() && !isDestroyed()) {
+            try { com.craftstudio.cslauncher.friends.call.CallOverlayDialog.show(this); } catch (Throwable ignored) {}
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
+        if (com.craftstudio.cslauncher.friends.CsAccount.isSignedIn()) {
+            com.craftstudio.cslauncher.friends.call.CallManager.get(this).addListener(mIncomingCallListener);
+            com.craftstudio.cslauncher.friends.call.CallManager.get(this).ensureInboxListening();
+        }
         if (StorageRoot.isSetupDone(this)) com.craftstudio.cslauncher.utils.ProfileShortcuts.refreshDynamic(this);
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
@@ -644,6 +654,7 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        com.craftstudio.cslauncher.friends.call.CallManager.get(this).removeListener(mIncomingCallListener);
         ContextExecutor.clearActivity(this);
     }
 

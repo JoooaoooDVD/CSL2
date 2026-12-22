@@ -1,6 +1,8 @@
 package com.craftstudio.cslauncher.game.renderer.def;
 
 public final class Renderers {
+    /** Automatically selects the best crash-free renderer for the Minecraft version and device GPU. */
+    public static final String AUTO_RENDERER = "auto";
     public static final String LTW_RENDERER = "opengles3_ltw";
     public static final String GL4ES_RENDERER = "opengles2";
     public static final String ZINK_RENDERER = "vulkan_zink";

@@ -182,9 +182,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             finish();
             return;
         }
-        mGameRenderer = new GameRenderer(instance.getLaunchRenderer());
+        String launchRenderer = instance.getLaunchRenderer();
+        if (com.craftstudio.cslauncher.game.renderer.def.Renderers.AUTO_RENDERER.equals(launchRenderer)) {
+            launchRenderer = GameRenderer.resolveAutoRenderer(this, instance.versionId, instance.getGameDirectory());
+        }
+        mGameRenderer = new GameRenderer(launchRenderer);
 
-        if(GpuUtils.getGlInfo().isAdreno() && !PREF_ZINK_PREFER_SYSTEM_DRIVER) {
+        if((mGameRenderer.getCurrentRenderer() instanceof com.craftstudio.cslauncher.game.renderer.impl.MesaRenderSpec
+                || GpuUtils.getGlInfo().isAdreno()) && !PREF_ZINK_PREFER_SYSTEM_DRIVER) {
             mGameRenderer.overrideVulkanDriver();
         }
 

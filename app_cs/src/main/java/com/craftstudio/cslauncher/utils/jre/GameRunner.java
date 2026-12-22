@@ -48,7 +48,7 @@ public class GameRunner {
      * @param gameDir current game directory
      * @return whether sodium or a sodium-based mod is installed
      */
-    private static boolean hasSodium(File gameDir) {
+    public static boolean hasSodium(File gameDir) {
         File modsDir = new File(gameDir, "mods");
         File[] mods = modsDir.listFiles(file -> file.isFile() && file.getName().endsWith(".jar"));
         if(mods == null) return false;
@@ -213,24 +213,50 @@ public class GameRunner {
         versionInfo.downloads = null;
 
         RenderSpec renderer = gameRenderer.getCurrentRenderer();
+        if (renderer instanceof GameRenderer.AutoRenderSpec) {
+            String autoTag = GameRenderer.resolveAutoRenderer(activity, versionId, gamedir);
+            RenderSpec resolved = GameRenderer.getKnownRenderer(autoTag);
+            if (resolved != null) {
+                gameRenderer.setCurrentRenderer(resolved);
+                renderer = resolved;
+            }
+        }
 
         if(!versionInfo.disableRendererChecks) {
             // Switch renderer to GL4ES when running a compat context version on LTW
             if(isCompatContext(versionInfo) && !hasAngelica(gamedir) && renderer instanceof GLESRenderSpec.LTWRenderSpec) {
                 switchRendererIfSupported(true, GameRenderer.getKnownRenderer(Renderers.GL4ES_RENDERER), gameRenderer, instance, activity, 0);
+                renderer = gameRenderer.getCurrentRenderer();
             }
 
             boolean isGl4es = renderer instanceof GLESRenderSpec.GL4ESRenderSpec;
-            RenderSpec ltw = GameRenderer.getKnownRenderer(Renderers.LTW_RENDERER);
-            boolean ltwSupported = ltw != null && ltw.compatibleDevice(activity);
+            RenderSpec bestModern = GameRenderer.getKnownRenderer(GameRenderer.resolveAutoRenderer(activity, versionId, gamedir));
+            boolean modernSupported = bestModern != null && bestModern.compatibleDevice(activity)
+                    && !(bestModern instanceof GLESRenderSpec.GL4ESRenderSpec);
             // Block Sodium from running with GL4ES on 1.17+
             if(!isCompatContext(versionInfo) && isGl4es && hasSodium(gamedir)) {
-                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+                switchRendererIfSupported(modernSupported, bestModern, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+                renderer = gameRenderer.getCurrentRenderer();
             }
 
-            // Switch renderer to LTW when running 1.21.5
-            if(!isGl4esCompatible(versionInfo) && isGl4es) {
-                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+            // Switch off GL4ES on 1.21.5+ / 1.21.11 / 26.x using best compatible renderer (Zink/MobileGlues/CSGE/LTW)
+            if(!isGl4esCompatible(versionInfo) && renderer instanceof GLESRenderSpec.GL4ESRenderSpec) {
+                switchRendererIfSupported(modernSupported, bestModern, gameRenderer, instance, activity, R.string.compat_sodium_not_supported);
+                renderer = gameRenderer.getCurrentRenderer();
+            }
+
+            // On MC 1.21.11 / 26.x, OpenLTW often hits OpenGL context/shader crashes; nudge users to Auto/Zink/MobileGlues
+            if(renderer instanceof GLESRenderSpec.LTWRenderSpec && GameRenderer.isUltraModernMc(versionId)) {
+                if (bestModern != null && !(bestModern instanceof GLESRenderSpec.LTWRenderSpec)
+                        && !(bestModern instanceof GLESRenderSpec.GL4ESRenderSpec)
+                        && bestModern.compatibleDevice(activity)) {
+                    final String fallbackName = bestModern.name();
+                    Tools.runOnUiThread(() -> Toast.makeText(activity,
+                            "OpenLTW may crash on " + versionId + " — switching to " + fallbackName + " (set Auto to keep optimal)",
+                            Toast.LENGTH_LONG).show());
+                    switchRendererIfSupported(true, bestModern, gameRenderer, instance, activity, 0);
+                    renderer = gameRenderer.getCurrentRenderer();
+                }
             }
         }
 

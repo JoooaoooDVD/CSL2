@@ -773,6 +773,7 @@ public class RightPaneHomeFragment extends Fragment implements ExtraListener<Voi
     static String rendererLabel(String key) {
         if (key == null || key.isEmpty()) return "OpenGL ES 2";
         switch (key) {
+            case Renderers.AUTO_RENDERER: return "Auto (Recommended)";
             case Renderers.LTW_RENDERER: return "LTW GL Wrapper";
             case Renderers.GL4ES_RENDERER: return "GL4ES";
             case Renderers.ZINK_RENDERER: return "Zink (Vulkan)";

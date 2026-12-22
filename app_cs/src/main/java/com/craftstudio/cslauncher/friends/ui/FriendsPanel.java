@@ -39,6 +39,8 @@ import com.craftstudio.cslauncher.e4mc.CsRelayNative;
 import com.craftstudio.cslauncher.e4mc.E4mcPublisher;
 import com.craftstudio.cslauncher.e4mc.HostSettings;
 import com.craftstudio.cslauncher.friends.AvatarLoader;
+import com.craftstudio.cslauncher.friends.call.CallManager;
+import com.craftstudio.cslauncher.friends.call.CallOverlayDialog;
 import com.craftstudio.cslauncher.friends.CsAccount;
 import com.craftstudio.cslauncher.friends.FriendLinks;
 import com.craftstudio.cslauncher.friends.FriendsClient;
@@ -97,6 +99,14 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private final TextView mReplyTitle, mReplyBody;
 
     private final FriendsClient mClient = FriendsClient.get();
+    private final CallManager.Listener mCallListener = mgr -> {
+        if (mShown) {
+            if (mgr.state() == CallManager.State.INCOMING) {
+                try { CallOverlayDialog.show(mHost.activity()); } catch (Throwable ignored) {}
+            }
+            if (mChatWith == null && mTab != TAB_GLOBAL) render();
+        }
+    };
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final ExecutorService mGlobalIo = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "cs-fp-global");
@@ -208,6 +218,8 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mClient.addListener(this);
         E4mcPublisher.get().addListener(this);
         RemoteSkins.addHeadListener(this);
+        CallManager.get(mCtx).addListener(mCallListener);
+        CallManager.get(mCtx).ensureInboxListening();
         if (mChatWith != null) mClient.setFast(true);
         com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(mChatWith);
         mAnimateNextRender = true;
@@ -224,6 +236,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         E4mcPublisher.get().removeListener(this);
         com.craftstudio.cslauncher.friends.FriendsNotifier.setOpenChat(null);
         RemoteSkins.removeHeadListener(this);
+        CallManager.get(mCtx).removeListener(mCallListener);
     }
 
     public boolean onBackPressed() {
@@ -408,6 +421,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mContent.removeAllViews();
 
         if (mTab == TAB_FRIENDS) {
+            renderActiveCallBanner();
             renderAccountHero();
             renderAddFriendCard(true);
             renderFriendsList(mClient.snapshot());
@@ -480,6 +494,43 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     // ------------------------------------------------------------------ account hero
+
+    private void startVoiceCall(@NonNull FriendsClient.Friend friend) {
+        if (ContextCompat.checkSelfPermission(mCtx, android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(
+                    mHost.activity(), new String[]{android.Manifest.permission.RECORD_AUDIO}, 0x5C71);
+            toast("Allow microphone permission, then tap Call again");
+            return;
+        }
+        CallManager.get(mCtx).startCall(friend);
+        CallOverlayDialog.show(mHost.activity());
+    }
+
+    private void renderActiveCallBanner() {
+        CallManager mgr = CallManager.get(mCtx);
+        if (mgr.state() == CallManager.State.IDLE || mgr.state() == CallManager.State.ENDED) return;
+        LinearLayout card = glassCard("#0B2A22", "#34D399");
+        LinearLayout row = new LinearLayout(mCtx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(avatarWithStatusDot(mgr.peerName(), mgr.peerName(), null, 34, "#34D399", false));
+        LinearLayout text = vcol();
+        text.addView(strong(mgr.peerName()));
+        String st = mgr.state() == CallManager.State.INCOMING ? "Incoming voice call…"
+                : mgr.state() == CallManager.State.ACTIVE ? "Voice call connected — tap to open"
+                : "Calling…";
+        text.addView(dim(st));
+        row.addView(text);
+        TextView openBtn = pillAction(mgr.state() == CallManager.State.INCOMING ? "Answer" : "Open",
+                "#065F46", "#34D399", "#ECFDF5", v -> CallOverlayDialog.show(mHost.activity()));
+        openBtn.setPadding(dp(14), 0, dp(14), 0);
+        openBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+        row.addView(openBtn);
+        card.addView(row);
+        card.setOnClickListener(v -> CallOverlayDialog.show(mHost.activity()));
+        mContent.addView(card);
+    }
 
     private void renderAccountHero() {
         LinearLayout card = gradientCard("#151C2B", "#10141E", "#2C3B56");
@@ -708,9 +759,14 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                     unread > 0 ? "#34D399" : "#34415A",
                     unread > 0 ? "#D1FAE5" : "#E2E8F0",
                     b -> openChat(f.id, f.name));
-            chat.setPadding(dp(11), 0, dp(11), 0);
+            chat.setPadding(dp(10), 0, dp(10), 0);
             chat.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
             row.addView(chat);
+            row.addView(gapSmall());
+            TextView callBtn = pillAction("Call", "#064E3B", "#34D399", "#D1FAE5", b -> startVoiceCall(f));
+            callBtn.setPadding(dp(10), 0, dp(10), 0);
+            callBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+            row.addView(callBtn);
             row.addView(gapSmall());
             row.addView(pinButton(f.id));
 

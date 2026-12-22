@@ -140,6 +140,7 @@
     <string name="mcl_setting_title_javaargs">JVM Launch arguments</string>
     <string name="mcl_setting_subtitle_javaargs">Be careful, this may make game crash if modified without knowledge.</string>
     <string name="mcl_setting_category_renderer">Renderer</string>
+    <string name="mcl_setting_renderer_auto">Auto (Recommended) — Best for version &amp; GPU</string>
     <string name="mcl_setting_renderer_gles2_4">GL4ES (OpenGL ES 2) - 1.21.4 and lower</string>
     <string name="mcl_setting_renderer_ltw">LTW (OpenGL ES 3) - 1.17+ only</string>
     <string name="mcl_setting_renderer_vulkan_zink">Zink (Vulkan) - all versions</string>
@@ -1434,6 +1435,7 @@
     <string name="rp_subtitle">Pick how Minecraft draws its graphics. Not sure? Keep the recommended one — you can change it any time.</string>
     <string name="rp_footer">Applies from the next game launch. If a renderer crashes, switch back to GL4ES.</string>
     <string name="rp_default_desc">Follow the renderer chosen in the launcher video settings.</string>
+    <string name="rp_desc_auto">Automatically picks the fastest, crash-free renderer for your Minecraft version, GPU, and RAM (avoids LTW crashes on 1.21.11 / 26.x).</string>
     <string name="rp_desc_gl4es">Most compatible renderer. Works on almost every phone and is the safest choice for older and mid versions.</string>
     <string name="rp_desc_ltw">Fast modern renderer for new versions. Pair it with Sodium for long render distances.</string>
     <string name="rp_desc_zink">OpenGL on top of Vulkan. Needed for most shader packs (Iris / OptiFine), but uses more battery.</string>

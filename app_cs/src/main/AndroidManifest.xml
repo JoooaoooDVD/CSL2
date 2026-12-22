@@ -205,6 +205,12 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Clean in-game video recorder capturing the Minecraft render surface without overlay touch controls."/>
         </service>
+        <service android:name=".friends.call.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Voice call session with CS Friends using microphone and Firebase signaling."/>
+        </service>
         <!-- Horizon engine (Rust, Minecraft Java 26.3) — hosted as a NativeActivity in its own
              process. CS Launcher stays the launcher: HorizonLaunch builds the request, the engine
              exits the process when the player leaves. Library/assets are fetched at build time by
