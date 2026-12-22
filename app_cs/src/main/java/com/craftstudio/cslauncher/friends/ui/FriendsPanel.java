@@ -126,14 +126,16 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         }
     };
 
-    private final CallManager.Listener mCallListener = mgr -> {
+    private final CallManager.Listener mCallListener = this::onCallStateChanged;
+
+    private void onCallStateChanged(@NonNull CallManager mgr) {
         if (mShown) {
             if (mgr.state() == CallManager.State.INCOMING) {
                 try { CallOverlayDialog.show(mHost.activity()); } catch (Throwable ignored) {}
             }
             if (mChatWith == null && mTab != TAB_GLOBAL) render();
         }
-    };
+    }
 
     public FriendsPanel(@NonNull View root, @NonNull Host host) {
         mRoot = root;
