@@ -88,6 +88,12 @@ public class LauncherPreferences {
     public static boolean PREF_DISCORD_RPC = true;
     public static short PREF_BUTTON_TRANSPARENCY = 100;
     public static boolean PREF_UBWC_WORKAROUND = false;
+    public static String PREF_PERF_PROFILE = "balanced";
+    public static boolean PREF_HIGH_REFRESH = true;
+    public static boolean PREF_NO_GL_ERROR = true;
+    public static boolean PREF_MESA_GLTHREAD = false;
+    public static boolean PREF_SHADER_CACHE = true;
+    public static boolean PREF_AUTO_OPTIMIZE_MC = false;
 
     /** Experimental: when true, CurseForge is left out of content searches and Modrinth is used alone,
      *  since its API can be noticeably slower than Modrinth's. */
@@ -114,9 +120,9 @@ public class LauncherPreferences {
         PREF_DISABLE_SWAP_HAND = DEFAULT_PREF.getBoolean("disableDoubleTap", false);
         PREF_RAM_ALLOCATION = DEFAULT_PREF.getInt("allocation", findBestRAMAllocation(ctx));
         PREF_CUSTOM_JAVA_ARGS = DEFAULT_PREF.getString("javaArgs", "");
-        PREF_SUSTAINED_PERFORMANCE = DEFAULT_PREF.getBoolean("sustainedPerformance", isDevicePowerful);
+        PREF_SUSTAINED_PERFORMANCE = DEFAULT_PREF.getBoolean("sustainedPerformance", false);
         PREF_VIRTUAL_MOUSE_START = DEFAULT_PREF.getBoolean("mouse_start", false);
-        PREF_USE_ALTERNATE_SURFACE = DEFAULT_PREF.getBoolean("alternate_surface", isDevicePowerful);
+        PREF_USE_ALTERNATE_SURFACE = DEFAULT_PREF.getBoolean("alternate_surface", Build.VERSION.SDK_INT >= Build.VERSION_CODES.N);
         PREF_JAVA_SANDBOX = DEFAULT_PREF.getBoolean("java_sandbox", true);
         PREF_SCALE_FACTOR = DEFAULT_PREF.getInt("resolutionRatio", findBestResolution(ctx, isDevicePowerful))/100f;
         PREF_PRO = DEFAULT_PREF.getBoolean("pro", false);
@@ -126,7 +132,7 @@ public class LauncherPreferences {
         PREF_GYRO_SMOOTHING = DEFAULT_PREF.getBoolean("gyroSmoothing", true);
         PREF_GYRO_INVERT_X = DEFAULT_PREF.getBoolean("gyroInvertX", false);
         PREF_GYRO_INVERT_Y = DEFAULT_PREF.getBoolean("gyroInvertY", false);
-        PREF_FORCE_VSYNC = DEFAULT_PREF.getBoolean("force_vsync", isDevicePowerful);
+        PREF_FORCE_VSYNC = DEFAULT_PREF.getBoolean("force_vsync", false);
         PREF_USE_ANGLE = DEFAULT_PREF.getBoolean("use_angle", false);
         PREF_USE_SYSTEM_ANGLE = DEFAULT_PREF.getBoolean("use_system_angle", false);
         PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", true);
@@ -148,6 +154,12 @@ public class LauncherPreferences {
         PREF_DISCORD_RPC = DEFAULT_PREF.getBoolean("discordRpc", true);
         PREF_BUTTON_TRANSPARENCY = (short) DEFAULT_PREF.getInt("buttonTransparency", 100);
         PREF_UBWC_WORKAROUND = DEFAULT_PREF.getBoolean("ubwcWorkaround", false);
+        PREF_PERF_PROFILE = DEFAULT_PREF.getString("perfProfile", "balanced");
+        PREF_HIGH_REFRESH = DEFAULT_PREF.getBoolean("perfHighRefreshRate", true);
+        PREF_NO_GL_ERROR = DEFAULT_PREF.getBoolean("perfMesaNoError", true);
+        PREF_MESA_GLTHREAD = DEFAULT_PREF.getBoolean("perfMesaGlThread", false);
+        PREF_SHADER_CACHE = DEFAULT_PREF.getBoolean("perfShaderCache", true);
+        PREF_AUTO_OPTIMIZE_MC = DEFAULT_PREF.getBoolean("perfAutoOptimizeOptions", false);
 
         String argLwjglLibname = "-Dorg.lwjgl.opengl.libname=";
         for (String arg : JREUtils.parseJavaArguments(PREF_CUSTOM_JAVA_ARGS)) {
@@ -178,7 +190,7 @@ public class LauncherPreferences {
      * @param ctx Context needed to get the total memory of the device.
      * @return The best default value found.
      */
-    private static int findBestRAMAllocation(Context ctx){
+    public static int findBestRAMAllocation(Context ctx){
         int deviceRam = Tools.getTotalDeviceMemory(ctx);
         if (deviceRam < 1024) return 296;
         if (deviceRam < 1536) return 448;
@@ -196,7 +208,7 @@ public class LauncherPreferences {
     ///
     /// Some devices are shipped with a ridiculously high resolution, which can cause performance issues
     /// This function will try to find a resolution that is good enough for the device
-    private static int findBestResolution(Context context, boolean isDevicePowerful) {
+    public static int findBestResolution(Context context, boolean isDevicePowerful) {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         int minSide = Math.min(metrics.widthPixels, metrics.heightPixels);
         int targetSide = isDevicePowerful ? 1080 : 720;
@@ -210,7 +222,7 @@ public class LauncherPreferences {
 
     /// Check if the device is considered powerful.
     /// Powerful devices will have some energy saving tweaks enabled by default
-    private static boolean isDevicePowerful(Context context) {
+    public static boolean isDevicePowerful(Context context) {
         if (SDK_INT < Build.VERSION_CODES.Q) return false;
         if (Tools.getTotalDeviceMemory(context) <= 4096) return false;
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
@@ -272,7 +284,7 @@ public class LauncherPreferences {
         if (DEFAULT_PREF.getBoolean("mg_renderer_multidrawCompute", false)) {
             MGConfigJson.put("multidrawMode", 5);
         } else MGConfigJson.put("multidrawMode", Integer.parseInt(DEFAULT_PREF.getString("mg_renderer_setting_multidraw", "0")));
-        MGConfigJson.put("maxGlslCacheSize", Integer.parseInt(DEFAULT_PREF.getString("mg_renderer_setting_glsl_cache_size", "128")));
+        MGConfigJson.put("maxGlslCacheSize", Integer.parseInt(DEFAULT_PREF.getString("mg_renderer_setting_glsl_cache_size", "256")));
 
         FileUtils.ensureParentDirectory(configFile);
         Tools.write(configFile.getAbsolutePath(), Tools.GLOBAL_GSON.toJson(MGConfigJson));

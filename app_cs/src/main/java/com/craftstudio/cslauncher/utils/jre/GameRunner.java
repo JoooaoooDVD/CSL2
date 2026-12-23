@@ -274,6 +274,7 @@ public class GameRunner {
         }
 
         GameOptionsUtils.fixOptions(isLtw);
+        com.craftstudio.cslauncher.utils.PerformanceTuner.applyGameOptionsIfEnabled(gamedir);
 
         if(isLtw && GpuUtils.getGlInfo().forcedMsaa) {
             if(showDialog(activity, R.string.ltw_4x_msaa_warning_msg)) return;
@@ -393,6 +394,7 @@ public class GameRunner {
             // Play time: the session starts with the JVM and ends when it returns (or the process dies)
             com.craftstudio.cslauncher.stats.PlayTimeTracker.beginSession(instance, versionId);
             JavaRunner.nativeSetupExit(activity);
+            com.craftstudio.cslauncher.utils.PerformanceTuner.boostRenderThreadPriority();
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs);
         }catch (VMLoadException e) {
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->

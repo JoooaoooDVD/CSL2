@@ -100,8 +100,11 @@ public class JavaRunner {
         String resolvFile;
         resolvFile = new File(Tools.DIR_DATA,"resolv.conf").getAbsolutePath();
 
-        userArguments.add(0, "-Xms"+LauncherPreferences.PREF_RAM_ALLOCATION+"M");
-        userArguments.add(0, "-Xmx"+LauncherPreferences.PREF_RAM_ALLOCATION+"M");
+        int maxHeapMb = LauncherPreferences.PREF_RAM_ALLOCATION;
+        int initHeapMb = com.craftstudio.cslauncher.utils.PerformanceTuner.computeInitialHeapMb(
+                maxHeapMb, Architecture.is32BitsDevice());
+        userArguments.add(0, "-Xms" + initHeapMb + "M");
+        userArguments.add(0, "-Xmx" + maxHeapMb + "M");
 
         ArrayList<String> overridableArguments = new ArrayList<>(Arrays.asList(
                 "-Djava.home=" + runtimeHome,
@@ -322,8 +325,12 @@ public class JavaRunner {
         boolean hasJavaAgent = preprocessUserArgs(vmArgs);
         List<String> runtimeArgs = new ArrayList<>();
         if(getCacioJavaArgs(runtimeArgs,runtime.javaVersion == 8)) hasJavaAgent = true;
+        List<String> userVmArgsCopy = new ArrayList<>(vmArgs);
         runtimeArgs.addAll(getJavaArgs(runtimeHomeDir.getAbsolutePath(), vmArgs));
         vmArgs.clear();
+        com.craftstudio.cslauncher.utils.PerformanceTuner.appendJvmArgs(
+                runtimeArgs, userVmArgsCopy, runtime.javaVersion,
+                LauncherPreferences.PREF_RAM_ALLOCATION, Architecture.is32BitsDevice());
 
 
         runtimeArgs.add("-XX:ActiveProcessorCount=" + java.lang.Runtime.getRuntime().availableProcessors());

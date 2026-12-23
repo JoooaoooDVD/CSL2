@@ -87,7 +87,52 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         rendererListPreference.setEntries(list.rendererDisplayNames);
         rendererListPreference.setEntryValues(list.rendererIds.toArray(new String[0]));
 
+        setupPerformancePreferences(resolutionSeekbar, sustainedPerfSwitch, rendererListPreference);
         computeVisibility();
+    }
+
+    private void setupPerformancePreferences(CustomSeekBarPreference resolutionSeekbar,
+                                             SwitchPreferenceCompat sustainedPerfSwitch,
+                                             ListPreference rendererListPreference) {
+        ListPreference perfProfile = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_PROFILE);
+        if (perfProfile != null) {
+            perfProfile.setValue(com.craftstudio.cslauncher.utils.PerformanceTuner.activeProfile());
+        }
+        SwitchPreferenceCompat highRefresh = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_HIGH_REFRESH);
+        if (highRefresh != null) highRefresh.setChecked(LauncherPreferences.PREF_HIGH_REFRESH);
+        SwitchPreferenceCompat noGlError = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_NO_GL_ERROR);
+        if (noGlError != null) noGlError.setChecked(LauncherPreferences.PREF_NO_GL_ERROR);
+        SwitchPreferenceCompat shaderCache = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_SHADER_CACHE);
+        if (shaderCache != null) shaderCache.setChecked(LauncherPreferences.PREF_SHADER_CACHE);
+        SwitchPreferenceCompat bigCore = findPreference("bigCoreAffinity");
+        if (bigCore != null) bigCore.setChecked(LauncherPreferences.PREF_BIG_CORE_AFFINITY);
+        SwitchPreferenceCompat glThread = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_MESA_GLTHREAD);
+        if (glThread != null) glThread.setChecked(LauncherPreferences.PREF_MESA_GLTHREAD);
+        SwitchPreferenceCompat autoOptions = findPreference(com.craftstudio.cslauncher.utils.PerformanceTuner.PREF_AUTO_OPTIMIZE_MC);
+        if (autoOptions != null) autoOptions.setChecked(LauncherPreferences.PREF_AUTO_OPTIMIZE_MC);
+
+        Preference applyRecommended = findPreference("perfApplyRecommended");
+        if (applyRecommended != null) {
+            applyRecommended.setOnPreferenceClickListener(p -> {
+                String summary = com.craftstudio.cslauncher.utils.PerformanceTuner.applyRecommended(requireContext());
+                if (perfProfile != null) perfProfile.setValue(LauncherPreferences.PREF_PERF_PROFILE);
+                if (highRefresh != null) highRefresh.setChecked(LauncherPreferences.PREF_HIGH_REFRESH);
+                if (noGlError != null) noGlError.setChecked(LauncherPreferences.PREF_NO_GL_ERROR);
+                if (shaderCache != null) shaderCache.setChecked(LauncherPreferences.PREF_SHADER_CACHE);
+                if (bigCore != null) bigCore.setChecked(LauncherPreferences.PREF_BIG_CORE_AFFINITY);
+                if (glThread != null) glThread.setChecked(LauncherPreferences.PREF_MESA_GLTHREAD);
+                sustainedPerfSwitch.setChecked(LauncherPreferences.PREF_SUSTAINED_PERFORMANCE);
+                requirePreference("alternate_surface", SwitchPreferenceCompat.class)
+                        .setChecked(LauncherPreferences.PREF_USE_ALTERNATE_SURFACE);
+                requirePreference("force_vsync", SwitchPreferenceCompat.class)
+                        .setChecked(LauncherPreferences.PREF_FORCE_VSYNC);
+                resolutionSeekbar.setValue((int) (LauncherPreferences.PREF_SCALE_FACTOR * 100));
+                rendererListPreference.setValue(LauncherPreferences.PREF_RENDERER);
+                computeVisibility();
+                android.widget.Toast.makeText(requireContext(), summary, android.widget.Toast.LENGTH_LONG).show();
+                return true;
+            });
+        }
     }
 
     @Override

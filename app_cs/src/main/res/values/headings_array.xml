@@ -41,6 +41,19 @@
         <item>bmclapi</item>
     </string-array>
 
+    <string-array name="perf_profile_names">
+        <item>@string/perf_profile_balanced</item>
+        <item>@string/perf_profile_performance</item>
+        <item>@string/perf_profile_battery</item>
+        <item>@string/perf_profile_off</item>
+    </string-array>
+    <string-array name="perf_profile_values">
+        <item>balanced</item>
+        <item>performance</item>
+        <item>battery</item>
+        <item>off</item>
+    </string-array>
+
     <!-- MG-ES (MobileGlues) renderer settings -->
     <!--TODO: Make this translatable-->
     <string-array name="mg_renderer_names_angle">

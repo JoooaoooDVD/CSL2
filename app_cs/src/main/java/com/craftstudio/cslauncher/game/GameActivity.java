@@ -226,9 +226,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         if(PREF_USE_ALTERNATE_SURFACE) getWindow().setBackgroundDrawable(null);
         else getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
 
-        // Set the sustained performance mode for available APIs
+        // Set the sustained performance mode for available APIs (only when opted in or Battery profile)
         if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            getWindow().setSustainedPerformanceMode(PREF_SUSTAINED_PERFORMANCE);
+            getWindow().setSustainedPerformanceMode(
+                    com.craftstudio.cslauncher.utils.PerformanceTuner.shouldUseSustainedPerformance());
+        com.craftstudio.cslauncher.utils.PerformanceTuner.applyDisplayFrameRate(this);
 
         // This is required on Android 10 for the insets listener
         // https://issuetracker.google.com/issues/266331465

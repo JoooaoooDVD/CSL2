@@ -119,6 +119,7 @@ public class GameRenderer {
             return;
         }
         currentRenderer.setupEnvironment(context, environment);
+        com.craftstudio.cslauncher.utils.PerformanceTuner.applyRendererEnv(context, currentRenderer, environment);
         for(Map.Entry<String, String> e : environment.entrySet()) {
             Logger.appendToLog("Added renderer env: " + e.getKey() + '=' + e.getValue());
             Os.setenv(e.getKey(), e.getValue(), true);

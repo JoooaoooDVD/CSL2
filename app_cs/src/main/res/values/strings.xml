@@ -1663,6 +1663,25 @@
     <string name="media_bridge_consent_body">Android\'s Notification Access permission is broad, so this bridge is off by default.\n\nCSMediaListener implements NO notification content handlers and captures NO audio or tokens. It runs strictly in the background to read active MediaSessions for Spotify, YouTube Music, and YouTube and sync track title, artist, position, duration, and artwork to CS Client.\n\nThe launcher does not show any music player UI — all controls, settings, HUD, and lyrics live inside CS Client. Provider playback policies are respected (no background unlock). Local music never needs Notification Access.</string>
     <string name="media_bridge_consent_enable">Enable</string>
     <string name="media_bridge_consent_enable_settings">Enable &amp; Open Settings</string>
+    <!-- Performance Tuning -->
+    <string name="preference_category_performance">Performance</string>
+    <string name="perf_profile_title">Performance Profile</string>
+    <string name="perf_profile_balanced">Balanced (Recommended)</string>
+    <string name="perf_profile_performance">FPS Boost (Max Performance)</string>
+    <string name="perf_profile_battery">Battery &amp; Cool (60 Hz cap)</string>
+    <string name="perf_profile_off">Stock (No Extra Tweaks)</string>
+    <string name="perf_high_refresh_title">High Refresh Rate (90 / 120 / 144 Hz)</string>
+    <string name="perf_high_refresh_summary">Unlocks your screen\'s fastest refresh mode instead of locking to 60 Hz</string>
+    <string name="perf_no_gl_error_title">Skip GL Error Checks (MESA_NO_ERROR)</string>
+    <string name="perf_no_gl_error_summary">Removes per-draw error overhead on Zink/Freedreno/Mesa for higher FPS</string>
+    <string name="perf_shader_cache_title">Shader Disk Cache (512 MB)</string>
+    <string name="perf_shader_cache_summary">Saves compiled shaders on disk so later launches stutter much less</string>
+    <string name="perf_mesa_glthread_title">Threaded OpenGL (mesa_glthread)</string>
+    <string name="perf_mesa_glthread_summary">Optional multi-threaded GL command queue for Mesa/Zink. Turn off if a mod glitches</string>
+    <string name="perf_auto_options_title">Auto-Optimize Minecraft options.txt</string>
+    <string name="perf_auto_options_summary">Opt-in: turns off entity shadows &amp; VSync and trims particles/biome blend before launch</string>
+    <string name="perf_apply_recommended_title">Apply Recommended for This Device</string>
+    <string name="perf_apply_recommended_summary">Automatically sets profile, RAM, resolution, SurfaceView, VSync and Auto Renderer</string>
     <!-- Crash auto fix -->
     <string name="gc_subtitle">We analyzed the game logs and found a possible problem.</string>
     <string name="gc_subtitle_analyzing">Analyzing the game logs\u2026</string>
