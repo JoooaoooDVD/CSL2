@@ -487,10 +487,17 @@ public class LauncherActivity extends BaseActivity {
         } else if (!StorageRoot.isSetupDone(this)) {
             // Existing install from before the setup existed: keep its current folder silently
             StorageRoot.markSetupDone(this);
+        } else if (getIntent() != null && getIntent().getBooleanExtra("open_controls_browser", false) && savedInstanceState == null) {
+            getIntent().removeExtra("open_controls_browser");
+            View root = findViewById(android.R.id.content);
+            if (root != null) root.post(() -> Tools.swapFragmentFullScreen(this,
+                    com.craftstudio.cslauncher.controls.ControlsBrowserFragment.class,
+                    com.craftstudio.cslauncher.controls.ControlsBrowserFragment.TAG, null));
         } else if (shortcutProfile != null && savedInstanceState == null) {
             handleProfileShortcut(getIntent());
-        } else if (com.craftstudio.cslauncher.tutorial.FirstLaunchSetup.isPending(this)) {
-            // First-time setup / interrupted tour (after the intro on a cold start, right away on a recreate)
+        } else if (com.craftstudio.cslauncher.tutorial.OnboardingWizard.isPending(this)
+                || com.craftstudio.cslauncher.tutorial.FirstLaunchSetup.isPending(this)) {
+            // First-time setup wizard (Java runtimes -> Login -> Profile)
             View root = findViewById(android.R.id.content);
             if (root != null) root.postDelayed(this::showFirstLaunchSetup, savedInstanceState == null ? 1400L : 0L);
         } else if (com.kdt.mcgui.DiscordInviteDialog.isDue(this)) {
@@ -517,6 +524,8 @@ public class LauncherActivity extends BaseActivity {
     private boolean isOnboardingBusy() {
         if (mStorageSetupDialog != null && mStorageSetupDialog.isShowing()) return true;
         if (!com.craftstudio.cslauncher.about.WelcomePolicy.isAccepted() || !StorageRoot.isSetupDone(this)) return true;
+        if (com.craftstudio.cslauncher.tutorial.OnboardingWizard.isShowing()) return true;
+        if (com.craftstudio.cslauncher.tutorial.OnboardingWizard.isPending(this)) return true;
         if (com.craftstudio.cslauncher.tutorial.FirstLaunchSetup.isPending(this)) return true;
         return com.craftstudio.cslauncher.tutorial.TutorialManager.getInstance().isRunning();
     }
@@ -525,6 +534,13 @@ public class LauncherActivity extends BaseActivity {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("open_controls_browser", false)) {
+            intent.removeExtra("open_controls_browser");
+            Tools.swapFragmentFullScreen(this,
+                    com.craftstudio.cslauncher.controls.ControlsBrowserFragment.class,
+                    com.craftstudio.cslauncher.controls.ControlsBrowserFragment.TAG, null);
+            return;
+        }
         if (openChatFromIntent(intent)) return;
         if (com.craftstudio.cslauncher.notify.NotificationSync.handleIntent(this, intent)) return;
         if (com.craftstudio.cslauncher.utils.ProfileShortcuts.profileFrom(intent) != null) {
@@ -636,6 +652,10 @@ public class LauncherActivity extends BaseActivity {
         if (isFinishing() || isDestroyed()) return;
         if (!com.craftstudio.cslauncher.about.WelcomePolicy.isAccepted() || !StorageRoot.isSetupDone(this)) return;
         if (mStorageSetupDialog != null && mStorageSetupDialog.isShowing()) return;
+        if (com.craftstudio.cslauncher.tutorial.OnboardingWizard.isPending(this)) {
+            com.craftstudio.cslauncher.tutorial.OnboardingWizard.showIfNeeded(this);
+            return;
+        }
         com.craftstudio.cslauncher.tutorial.FirstLaunchSetup.showIfNeeded(this);
     }
 
@@ -720,6 +740,7 @@ public class LauncherActivity extends BaseActivity {
             com.craftstudio.cslauncher.friends.call.CallManager.get(this).ensureInboxListening();
         }
         if (StorageRoot.isSetupDone(this)) com.craftstudio.cslauncher.utils.ProfileShortcuts.refreshDynamic(this);
+        com.craftstudio.cslauncher.tutorial.OnboardingWizard.resumeIfPending(this);
         refreshGlobalBackground();
         if (mGlobalBgVideo != null && mGlobalBgVideo.getVisibility() == View.VISIBLE) mGlobalBgVideo.resumePlayback();
         com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, true);

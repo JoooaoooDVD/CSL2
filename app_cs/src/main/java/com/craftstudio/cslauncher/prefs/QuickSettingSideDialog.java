@@ -179,6 +179,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
                 int sz = Math.max(24, Math.min(96, progress));
                 LauncherPreferences.PREF_MENU_LOGO_SIZE = sz;
                 mEditor.putInt("menuLogoSize", sz);
+                com.craftstudio.cslauncher.input.MenuLogoController.saveState();
                 mLogoSizeText.setText(sz + " dp");
                 onMenuLogoSizeChanged();
             });

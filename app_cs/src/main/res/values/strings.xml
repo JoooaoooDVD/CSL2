@@ -1703,6 +1703,22 @@
     <string name="custom_bg_saved">Custom background applied — Glassmorphism enabled!</string>
     <string name="custom_bg_removed">Background removed — default images restored</string>
     <string name="custom_bg_failed">Could not load that image, GIF, or video file</string>
+    <!-- Control presets & Browser -->
+    <string name="ctrl_preset_title">Choose Default Controls</string>
+    <string name="ctrl_preset_subtitle">You can switch presets anytime from the editor menu</string>
+    <string name="ctrl_preset_normal">Normal Default Controls (Classic)</string>
+    <string name="ctrl_preset_bedrock">Bedrock Controls (Joystick + Custom Icons)</string>
+    <string name="ctrl_preset_menu_row">Switch Preset (Bedrock / Normal)</string>
+    <string name="ctrl_preset_applied_normal">Classic Normal Default controls applied</string>
+    <string name="ctrl_preset_applied_bedrock">Bedrock controls applied</string>
+    <string name="ctrl_browser_title">Controls Browser</string>
+    <!-- First-launch Onboarding Wizard -->
+    <string name="onboard_rt_title">Choose Java Runtimes</string>
+    <string name="onboard_rt_subtitle">Pick the Java versions you want to download now (you can skip or add more later)</string>
+    <string name="onboard_login_title">Sign In to Play</string>
+    <string name="onboard_login_subtitle">Choose Microsoft, Local/Offline, or Ely.by — or skip for now</string>
+    <string name="onboard_profile_title">Create Your First Profile</string>
+    <string name="onboard_profile_subtitle">Pick a Minecraft version and mod loader to start playing right away</string>
     <!-- Crash auto fix -->
     <string name="gc_subtitle">We analyzed the game logs and found a possible problem.</string>
     <string name="gc_subtitle_analyzing">Analyzing the game logs\u2026</string>

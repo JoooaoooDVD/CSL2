@@ -25,7 +25,7 @@
             android:id="@+id/drawer_button"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:layout_gravity="top|center_horizontal"
+            android:layout_gravity="top|start"
             android:background="@null"
             android:clickable="true"
             android:contentDescription="@string/ce_title"
@@ -410,6 +410,68 @@
                     android:layout_marginEnd="12dp"
                     android:layout_marginBottom="8dp"
                     android:background="@color/hm_divider" />
+
+                <LinearLayout
+                    android:id="@+id/ce_switch_preset"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_ce_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_dock_controls"
+                        app:tint="@color/hm_icon" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/ctrl_preset_menu_row"
+                        android:textColor="@color/hm_text"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/ce_browse_controls"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_ce_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_dock_download"
+                        app:tint="@color/hm_icon" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/ctrl_browser_title"
+                        android:textColor="@color/hm_text"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/ce_toggle_logo"

@@ -95,13 +95,23 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 		bindAction(R.id.ce_save, () -> mControlLayout.openSaveDialog(this));
 		bindAction(R.id.ce_default, () -> mControlLayout.openSetDefaultDialog());
 		bindAction(R.id.ce_export, this::exportLayout);
+		bindAction(R.id.ce_switch_preset, () -> com.craftstudio.cslauncher.input.ControlPresetPicker.showPicker(this, () -> {
+			try {
+				mControlLayout.loadLayout(LauncherPreferences.PREF_DEFAULTCTRL_PATH);
+			} catch (IOException | JsonSyntaxException e) {
+				Tools.showError(this, e);
+			}
+		}));
+		bindAction(R.id.ce_browse_controls, () -> {
+			Intent i = new Intent(this, LauncherActivity.class);
+			i.putExtra("open_controls_browser", true);
+			i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+			startActivity(i);
+			finish();
+		});
 		bindAction(R.id.ce_toggle_logo, () -> {
 			LauncherPreferences.PREF_MENU_LOGO_VISIBLE = !LauncherPreferences.PREF_MENU_LOGO_VISIBLE;
-			if (LauncherPreferences.DEFAULT_PREF != null) {
-				LauncherPreferences.DEFAULT_PREF.edit()
-						.putBoolean("menuLogoVisible", LauncherPreferences.PREF_MENU_LOGO_VISIBLE)
-						.apply();
-			}
+			com.craftstudio.cslauncher.input.MenuLogoController.saveState();
 			com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(handle, true, false);
 			updateLogoToggleLabel();
 			showHint(LauncherPreferences.PREF_MENU_LOGO_VISIBLE ? R.string.ce_logo_shown_hint : R.string.ce_logo_hidden_hint, 3500);
@@ -194,6 +204,13 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 			}catch (IOException | JsonSyntaxException e) {
 				Tools.showError(this, e);
 			}
+			com.craftstudio.cslauncher.input.ControlPresetPicker.showIfFirstTime(this, () -> {
+				try {
+					mControlLayout.loadLayout(LauncherPreferences.PREF_DEFAULTCTRL_PATH);
+				} catch (IOException | JsonSyntaxException e) {
+					Tools.showError(this, e);
+				}
+			});
 		});
 	}
 
