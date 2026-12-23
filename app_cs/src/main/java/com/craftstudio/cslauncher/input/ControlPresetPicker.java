@@ -65,8 +65,8 @@ public final class ControlPresetPicker {
         };
         int checked = isBedrock(activity) ? 1 : 0;
         new SettingsPopup(activity)
-                .title(R.string.ctrl_preset_title)
-                .subtitle(R.string.ctrl_preset_subtitle)
+                .title(activity.getString(R.string.ctrl_preset_title))
+                .subtitle(activity.getString(R.string.ctrl_preset_subtitle))
                 .icon(ContextCompat.getDrawable(activity, R.drawable.ic_dock_controls))
                 .singleChoice(choices, checked, idx -> {
                     boolean bedrock = (idx == 1);
