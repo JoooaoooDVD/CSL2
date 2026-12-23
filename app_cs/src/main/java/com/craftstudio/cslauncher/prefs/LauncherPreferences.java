@@ -90,7 +90,7 @@ public class LauncherPreferences {
     public static boolean PREF_UBWC_WORKAROUND = false;
     public static String PREF_PERF_PROFILE = "balanced";
     public static boolean PREF_HIGH_REFRESH = true;
-    public static boolean PREF_NO_GL_ERROR = true;
+    public static boolean PREF_NO_GL_ERROR = false;
     public static boolean PREF_MESA_GLTHREAD = false;
     public static boolean PREF_SHADER_CACHE = true;
     public static boolean PREF_AUTO_OPTIMIZE_MC = false;
@@ -128,7 +128,7 @@ public class LauncherPreferences {
         PREF_CUSTOM_JAVA_ARGS = DEFAULT_PREF.getString("javaArgs", "");
         PREF_SUSTAINED_PERFORMANCE = DEFAULT_PREF.getBoolean("sustainedPerformance", false);
         PREF_VIRTUAL_MOUSE_START = DEFAULT_PREF.getBoolean("mouse_start", false);
-        PREF_USE_ALTERNATE_SURFACE = DEFAULT_PREF.getBoolean("alternate_surface", Build.VERSION.SDK_INT >= Build.VERSION_CODES.N);
+        PREF_USE_ALTERNATE_SURFACE = DEFAULT_PREF.getBoolean("alternate_surface", isDevicePowerful);
         PREF_JAVA_SANDBOX = DEFAULT_PREF.getBoolean("java_sandbox", true);
         PREF_SCALE_FACTOR = DEFAULT_PREF.getInt("resolutionRatio", findBestResolution(ctx, isDevicePowerful))/100f;
         PREF_PRO = DEFAULT_PREF.getBoolean("pro", false);
@@ -162,7 +162,7 @@ public class LauncherPreferences {
         PREF_UBWC_WORKAROUND = DEFAULT_PREF.getBoolean("ubwcWorkaround", false);
         PREF_PERF_PROFILE = DEFAULT_PREF.getString("perfProfile", "balanced");
         PREF_HIGH_REFRESH = DEFAULT_PREF.getBoolean("perfHighRefreshRate", true);
-        PREF_NO_GL_ERROR = DEFAULT_PREF.getBoolean("perfMesaNoError", true);
+        PREF_NO_GL_ERROR = DEFAULT_PREF.getBoolean("perfMesaNoError", false);
         PREF_MESA_GLTHREAD = DEFAULT_PREF.getBoolean("perfMesaGlThread", false);
         PREF_SHADER_CACHE = DEFAULT_PREF.getBoolean("perfShaderCache", true);
         PREF_AUTO_OPTIMIZE_MC = DEFAULT_PREF.getBoolean("perfAutoOptimizeOptions", false);

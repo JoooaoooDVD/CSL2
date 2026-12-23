@@ -32,7 +32,7 @@
 
         <SwitchPreferenceCompat android:layout="@layout/item_setting_row"
             android:widgetLayout="@layout/preference_widget_material_switch"
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:key="perfMesaNoError"
             android:icon="@drawable/ic_px_zap"
             android:title="@string/perf_no_gl_error_title"

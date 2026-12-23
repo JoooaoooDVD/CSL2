@@ -63,7 +63,6 @@ public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceF
         setupCacheClearPreference();
         setupMicrophoneRequestPreference();
         setupDiscordPreferences();
-        setupExternalMediaBridgePreferences();
         requirePreference("tutorialCenter").setOnPreferenceClickListener(preference -> {
             androidx.fragment.app.FragmentActivity activity = getActivity();
             if (activity != null) com.craftstudio.cslauncher.tutorial.TutorialCenterFragment.open(activity);
@@ -86,59 +85,6 @@ public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceF
                 return true;
             });
         }
-    }
-
-    private void setupExternalMediaBridgePreferences() {
-        androidx.preference.SwitchPreferenceCompat toggle = findPreference(
-                com.craftstudio.cslauncher.media.CsMediaBridgeService.PREF_ENABLED);
-        Preference accessBtn = findPreference("externalMediaAccess");
-        boolean supported = com.craftstudio.cslauncher.media.CsMediaBridgeService.isSupported();
-        if (toggle != null) {
-            toggle.setVisible(supported);
-            toggle.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean wantOn = Boolean.TRUE.equals(newValue);
-                if (!wantOn) {
-                    com.craftstudio.cslauncher.media.CsMediaBridgeService.stop(requireContext());
-                    if (accessBtn != null) accessBtn.setVisible(false);
-                    return true;
-                }
-                boolean hasAccess = com.craftstudio.cslauncher.media.CsMediaBridgeService.hasNotificationAccess(requireContext());
-                new SettingsPopup(requireContext())
-                        .title(R.string.media_bridge_consent_title)
-                        .icon(androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_cs_sound))
-                        .message(R.string.media_bridge_consent_body)
-                        .positive(hasAccess ? R.string.media_bridge_consent_enable : R.string.media_bridge_consent_enable_settings, () -> {
-                            toggle.setChecked(true);
-                            if (accessBtn != null) {
-                                accessBtn.setVisible(!com.craftstudio.cslauncher.media.CsMediaBridgeService.hasNotificationAccess(requireContext()));
-                            }
-                            if (!com.craftstudio.cslauncher.media.CsMediaBridgeService.hasNotificationAccess(requireContext())) {
-                                com.craftstudio.cslauncher.media.CsMediaBridgeService.openNotificationAccessSettings(requireContext());
-                            }
-                        })
-                        .negative(android.R.string.cancel, null)
-                        .show();
-                return false;
-            });
-        }
-        if (accessBtn != null) {
-            accessBtn.setOnPreferenceClickListener(p -> {
-                com.craftstudio.cslauncher.media.CsMediaBridgeService.openNotificationAccessSettings(requireContext());
-                return true;
-            });
-        }
-        updateExternalMediaAccessVisibility();
-    }
-
-    private void updateExternalMediaAccessVisibility() {
-        Preference accessBtn = findPreference("externalMediaAccess");
-        androidx.preference.SwitchPreferenceCompat toggle = findPreference(
-                com.craftstudio.cslauncher.media.CsMediaBridgeService.PREF_ENABLED);
-        if (accessBtn == null) return;
-        boolean supported = com.craftstudio.cslauncher.media.CsMediaBridgeService.isSupported();
-        boolean optedIn = toggle != null && toggle.isChecked();
-        boolean hasAccess = com.craftstudio.cslauncher.media.CsMediaBridgeService.hasNotificationAccess(requireContext());
-        accessBtn.setVisible(supported && optedIn && !hasAccess);
     }
 
     private void updateVisibility(){
@@ -185,6 +131,5 @@ public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceF
     @Override
     public void onResume() {
         super.onResume();
-        updateExternalMediaAccessVisibility();
     }
 }

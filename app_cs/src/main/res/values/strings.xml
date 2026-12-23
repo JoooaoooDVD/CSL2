@@ -1654,15 +1654,6 @@
     <!-- Discord presence preview row -->
     <string name="preference_discord_preview_title">Preview the Discord card</string>
     <string name="preference_discord_preview_desc">See exactly what your friends see, live</string>
-    <!-- External Music Bridge (CS Client) -->
-    <string name="preference_external_media_title">CS Client media bridge (Spotify / YouTube Music / YouTube)</string>
-    <string name="preference_external_media_desc">Background metadata &amp; artwork sync only. Opt-in; never reads notification text or audio. All music UI &amp; controls live inside CS Client.</string>
-    <string name="preference_external_media_access_title">Open Notification Access Settings</string>
-    <string name="preference_external_media_access_desc">Required by Android so CS Media Bridge can read active MediaSession metadata</string>
-    <string name="media_bridge_consent_title">External Music Bridge</string>
-    <string name="media_bridge_consent_body">Android\'s Notification Access permission is broad, so this bridge is off by default.\n\nCSMediaListener implements NO notification content handlers and captures NO audio or tokens. It runs strictly in the background to read active MediaSessions for Spotify, YouTube Music, and YouTube and sync track title, artist, position, duration, and artwork to CS Client.\n\nThe launcher does not show any music player UI — all controls, settings, HUD, and lyrics live inside CS Client. Provider playback policies are respected (no background unlock). Local music never needs Notification Access.</string>
-    <string name="media_bridge_consent_enable">Enable</string>
-    <string name="media_bridge_consent_enable_settings">Enable &amp; Open Settings</string>
     <!-- Performance Tuning -->
     <string name="preference_category_performance">Performance</string>
     <string name="perf_profile_title">Performance Profile</string>

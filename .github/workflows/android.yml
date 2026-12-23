@@ -241,7 +241,8 @@ jobs:
               echo ""
               echo "Automated build of ${GITHUB_SHA} (${GITHUB_REF_NAME}), published by GitHub Actions."
             fi
-            echo "**app-debug-full.apk** is the one to install (includes the Java runtime)."
+            echo "**64-bit phones (Android 10-16):** Install **CS-Launcher-Plus-release.apk** or **app-debug-full.apk** (includes Java runtime)."
+            echo "**32-bit phones only:** Install **app-debug-full-arm32-v7a.apk** (do NOT install on 64-bit-only phones — it will fail with 'problem parsing the package')."
             echo ""
             echo "### What's new"
             git log -15 --no-merges --pretty=format:'- %s' | sed -E 's/^- (Fix|Feat|Upd)\[([^]]*)\]: ?/- **\2:** /' || true

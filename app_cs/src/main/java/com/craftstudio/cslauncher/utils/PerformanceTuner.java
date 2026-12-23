@@ -121,41 +121,33 @@ public final class PerformanceTuner {
             }
         }
 
-        addIfMissing(runtimeArgs, userArgs, "-XX:+PerfDisableSharedMem");
-        addIfMissing(runtimeArgs, userArgs, "-XX:+DisableExplicitGC");
-
         if (userPickedGc) {
             Logger.appendToLog("[PerfTuner] Skipped GC preset because user specified a custom GC");
             return;
         }
 
         String profile = activeProfile();
-        if (javaVersion >= 17) {
-            int pauseMs = isFpsBoost() ? 30 : (isBattery() ? 55 : 40);
-            int regionMb = (maxHeapMb >= 4096) ? 16 : (maxHeapMb >= 1536 ? 8 : 4);
-            addIfMissing(runtimeArgs, userArgs, "-XX:+UseG1GC");
-            addIfMissing(runtimeArgs, userArgs, "-XX:+ParallelRefProcEnabled");
-            addIfMissing(runtimeArgs, userArgs, "-XX:MaxGCPauseMillis=" + pauseMs);
-            addIfMissing(runtimeArgs, userArgs, "-XX:+UnlockExperimentalVMOptions");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1NewSizePercent=20");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1ReservePercent=20");
-            addIfMissing(runtimeArgs, userArgs, "-XX:InitiatingHeapOccupancyPercent=15");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1MixedGCCountTarget=4");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1MixedGCLiveThresholdPercent=90");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1RSetUpdatingPauseTimePercent=5");
-            addIfMissing(runtimeArgs, userArgs, "-XX:SurvivorRatio=32");
-            addIfMissing(runtimeArgs, userArgs, "-XX:MaxTenuringThreshold=1");
-            addIfMissing(runtimeArgs, userArgs, "-XX:G1HeapRegionSize=" + regionMb + "M");
-            Logger.appendToLog("[PerfTuner] Applied Java " + javaVersion + " G1GC (" + profile
-                    + ", pause=" + pauseMs + "ms, region=" + regionMb + "M)");
-        } else if (!is32Bit && maxHeapMb >= 1024) {
-            addIfMissing(runtimeArgs, userArgs, "-XX:+UseG1GC");
-            addIfMissing(runtimeArgs, userArgs, "-XX:+ParallelRefProcEnabled");
-            addIfMissing(runtimeArgs, userArgs, "-XX:MaxGCPauseMillis=" + (isFpsBoost() ? 40 : 55));
-            Logger.appendToLog("[PerfTuner] Applied Java " + javaVersion + " G1GC (" + profile + ")");
+        if (javaVersion >= 17 && !is32Bit && maxHeapMb >= 1536) {
+            if (isFpsBoost()) {
+                int regionMb = (maxHeapMb >= 4096) ? 16 : 8;
+                addIfMissing(runtimeArgs, userArgs, "-XX:+UseG1GC");
+                addIfMissing(runtimeArgs, userArgs, "-XX:+ParallelRefProcEnabled");
+                addIfMissing(runtimeArgs, userArgs, "-XX:MaxGCPauseMillis=35");
+                addIfMissing(runtimeArgs, userArgs, "-XX:+UnlockExperimentalVMOptions");
+                addIfMissing(runtimeArgs, userArgs, "-XX:G1NewSizePercent=20");
+                addIfMissing(runtimeArgs, userArgs, "-XX:G1ReservePercent=20");
+                addIfMissing(runtimeArgs, userArgs, "-XX:InitiatingHeapOccupancyPercent=15");
+                addIfMissing(runtimeArgs, userArgs, "-XX:G1HeapRegionSize=" + regionMb + "M");
+                Logger.appendToLog("[PerfTuner] Applied Java " + javaVersion + " G1GC (FPS Boost, region=" + regionMb + "M)");
+            } else {
+                addIfMissing(runtimeArgs, userArgs, "-XX:+UseG1GC");
+                addIfMissing(runtimeArgs, userArgs, "-XX:+ParallelRefProcEnabled");
+                addIfMissing(runtimeArgs, userArgs, "-XX:MaxGCPauseMillis=50");
+                Logger.appendToLog("[PerfTuner] Applied safe Java " + javaVersion + " G1GC (" + profile + ")");
+            }
         } else {
-            Logger.appendToLog("[PerfTuner] Applied safe Java " + javaVersion + " flags (" + profile
-                    + ", 32bit=" + is32Bit + ")");
+            Logger.appendToLog("[PerfTuner] Using stock GC for Java " + javaVersion
+                    + " (ram=" + maxHeapMb + "M, 32bit=" + is32Bit + ")");
         }
     }
 
@@ -176,43 +168,47 @@ public final class PerformanceTuner {
                                         @NonNull Map<String, String> env) {
         if (!isEnabled()) return;
 
-        boolean isMesa = renderer instanceof MesaRenderSpec;
-        boolean isZink = renderer instanceof MesaRenderSpec.ZinkRenderSpec
-                || renderer instanceof MesaRenderSpec.LegacyZinkRenderSpec;
+        try {
+            boolean isMesa = renderer instanceof MesaRenderSpec;
+            boolean isZink = renderer instanceof MesaRenderSpec.ZinkRenderSpec
+                    || renderer instanceof MesaRenderSpec.LegacyZinkRenderSpec;
 
-        if (LauncherPreferences.PREF_SHADER_CACHE) {
-            File shaderCacheDir = new File(Tools.DIR_CACHE, "mesa_shader_cache");
-            //noinspection ResultOfMethodCallIgnored
-            shaderCacheDir.mkdirs();
-            String cachePath = shaderCacheDir.getAbsolutePath();
-            env.put("MESA_SHADER_CACHE_DIR", cachePath);
-            env.put("MESA_GLSL_CACHE_DIR", cachePath);
-            env.put("MESA_SHADER_CACHE_MAX_SIZE", "512M");
-            env.put("MESA_GLSL_CACHE_MAX_SIZE", "512M");
-            env.put("MESA_SHADER_CACHE_DISABLE", "false");
+            if (LauncherPreferences.PREF_SHADER_CACHE) {
+                File shaderCacheDir = new File(Tools.DIR_CACHE, "mesa_shader_cache");
+                //noinspection ResultOfMethodCallIgnored
+                shaderCacheDir.mkdirs();
+                String cachePath = shaderCacheDir.getAbsolutePath();
+                env.put("MESA_SHADER_CACHE_DIR", cachePath);
+                env.put("MESA_GLSL_CACHE_DIR", cachePath);
+                env.put("MESA_SHADER_CACHE_MAX_SIZE", "512M");
+                env.put("MESA_GLSL_CACHE_MAX_SIZE", "512M");
+                env.put("MESA_SHADER_CACHE_DISABLE", "false");
+            }
+
+            if (isMesa) {
+                if (LauncherPreferences.PREF_NO_GL_ERROR) {
+                    env.put("MESA_NO_ERROR", "1");
+                }
+                env.put("MESA_DEBUG", "silent");
+                if (!LauncherPreferences.PREF_FORCE_VSYNC) {
+                    env.put("vblank_mode", "0");
+                }
+                if (LauncherPreferences.PREF_MESA_GLTHREAD) {
+                    env.put("mesa_glthread", "true");
+                }
+                if (isZink && isFpsBoost()) {
+                    env.put("ZINK_DESCRIPTORS", "lazy");
+                }
+            }
+
+            Logger.appendToLog("[PerfTuner] Renderer env applied (profile=" + activeProfile()
+                    + ", shaderCache=" + LauncherPreferences.PREF_SHADER_CACHE
+                    + ", noError=" + LauncherPreferences.PREF_NO_GL_ERROR
+                    + ", glthread=" + LauncherPreferences.PREF_MESA_GLTHREAD
+                    + ", renderer=" + (renderer != null ? renderer.name() : "null") + ")");
+        } catch (Throwable t) {
+            Log.w(TAG, "Skipped renderer env tuning: " + t.getMessage());
         }
-
-        if (isMesa) {
-            if (LauncherPreferences.PREF_NO_GL_ERROR) {
-                env.put("MESA_NO_ERROR", "1");
-            }
-            env.put("MESA_DEBUG", "silent");
-            if (!LauncherPreferences.PREF_FORCE_VSYNC) {
-                env.put("vblank_mode", "0");
-            }
-            if (LauncherPreferences.PREF_MESA_GLTHREAD) {
-                env.put("mesa_glthread", "true");
-            }
-            if (isZink && isFpsBoost()) {
-                env.put("ZINK_DESCRIPTORS", "lazy");
-            }
-        }
-
-        Logger.appendToLog("[PerfTuner] Renderer env applied (profile=" + activeProfile()
-                + ", shaderCache=" + LauncherPreferences.PREF_SHADER_CACHE
-                + ", noError=" + LauncherPreferences.PREF_NO_GL_ERROR
-                + ", glthread=" + LauncherPreferences.PREF_MESA_GLTHREAD
-                + ", renderer=" + (renderer != null ? renderer.name() : "null") + ")");
     }
 
     /** Boosts the game launcher/JVM entry thread priority on Android unless Battery profile is active. */
@@ -313,7 +309,7 @@ public final class PerformanceTuner {
         SharedPreferences.Editor ed = LauncherPreferences.DEFAULT_PREF.edit();
         ed.putString(PREF_PROFILE, profile);
         ed.putBoolean(PREF_HIGH_REFRESH, true);
-        ed.putBoolean(PREF_NO_GL_ERROR, true);
+        ed.putBoolean(PREF_NO_GL_ERROR, false);
         ed.putBoolean(PREF_SHADER_CACHE, true);
         ed.putBoolean(PREF_MESA_GLTHREAD, false);
         ed.putBoolean("sustainedPerformance", false);

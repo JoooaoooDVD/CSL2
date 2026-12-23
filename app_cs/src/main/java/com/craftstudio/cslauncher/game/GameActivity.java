@@ -128,7 +128,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
     private ResourceBrowserPopup mResourceBrowser;
-    private File mPlayerSessionDir;
     private com.craftstudio.cslauncher.friends.ui.FriendsPopup mVirtualLan;
     /** CS Friends while playing: invites / requests / messages show as in-game banners. */
     private final com.craftstudio.cslauncher.friends.FriendsClient.Listener mFriendsListener = new com.craftstudio.cslauncher.friends.FriendsClient.Listener() {
@@ -200,19 +199,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         Intent gameServiceIntent = new Intent(this, GameService.class);
         // Start the service a bit early
         ContextCompat.startForegroundService(this, gameServiceIntent);
-        // Background CS Client Media Bridge: private per-launch session dir shared by :launcher (CSMediaListener) and JVM (CS_PLAYER_DIR).
-        mPlayerSessionDir = new File(getCacheDir(), "yt-" + java.util.UUID.randomUUID());
-        //noinspection ResultOfMethodCallIgnored
-        mPlayerSessionDir.mkdirs();
-        String playerDirPath = mPlayerSessionDir.getAbsolutePath();
-        com.craftstudio.cslauncher.utils.jre.JavaRunner.setCsPlayerDir(playerDirPath);
-        try {
-            android.system.Os.setenv("CS_PLAYER_DIR", playerDirPath, true);
-        } catch (Throwable ignored) {}
         initLayout(R.layout.activity_basemain);
-        if (com.craftstudio.cslauncher.media.CsMediaBridgeService.isSupported()) {
-            com.craftstudio.cslauncher.media.CsMediaBridgeService.start(this, mPlayerSessionDir);
-        }
 
         // Discord presence is owned by this process from now on (the launcher released it)
         com.craftstudio.cslauncher.discord.DiscordPresenceManager.getInstance(this)
@@ -468,14 +455,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         com.craftstudio.cslauncher.friends.FriendsClient.get().removeListener(mFriendsListener);
         com.craftstudio.cslauncher.record.CleanRecorderService.setListener(null);
         if (isFinishing()) {
-            com.craftstudio.cslauncher.media.CsMediaBridgeService.stop(this);
-            if (mPlayerSessionDir != null) {
-                try {
-                    org.apache.commons.io.FileUtils.deleteQuietly(mPlayerSessionDir);
-                } catch (Throwable ignored) {}
-                mPlayerSessionDir = null;
-            }
-            com.craftstudio.cslauncher.utils.jre.JavaRunner.setCsPlayerDir(null);
             com.craftstudio.cslauncher.record.CleanRecorderService.stop(this);
             com.craftstudio.cslauncher.stats.PlayTimeTracker.endSession();
             com.craftstudio.cslauncher.discord.DiscordPresenceManager.getInstance(this).onGameExiting();
