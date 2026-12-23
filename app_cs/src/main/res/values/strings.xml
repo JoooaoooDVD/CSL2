@@ -1691,7 +1691,7 @@
     <!-- Sidebar Profile Files -->
     <string name="home_nav_profile_files">Profile Files</string>
     <!-- Custom Background & Glassmorphism -->
-    <string name="preference_category_background">Background &amp; Glassmorphism</string>
+    <string name="preference_category_custom_background">Background &amp; Glassmorphism</string>
     <string name="pref_custom_bg_pick_title">Custom Background (Image / GIF / Video)</string>
     <string name="pref_custom_bg_pick_summary">Turns the whole launcher into frosted transparent glass like Zalith Launcher</string>
     <string name="pref_custom_bg_remove_title">Remove Background</string>
