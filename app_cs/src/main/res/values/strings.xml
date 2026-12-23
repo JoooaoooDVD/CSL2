@@ -1682,6 +1682,27 @@
     <string name="perf_auto_options_summary">Opt-in: turns off entity shadows &amp; VSync and trims particles/biome blend before launch</string>
     <string name="perf_apply_recommended_title">Apply Recommended for This Device</string>
     <string name="perf_apply_recommended_summary">Automatically sets profile, RAM, resolution, SurfaceView, VSync and Auto Renderer</string>
+    <!-- Floating CS Launcher logo & Control editor -->
+    <string name="qs_menu_logo_size">CS Logo Size</string>
+    <string name="ce_hide_logo">Hide CS Logo</string>
+    <string name="ce_show_logo">Show CS Logo</string>
+    <string name="ce_logo_hidden_hint">CS Logo hidden — swipe from the right edge in-game to open menu</string>
+    <string name="ce_logo_shown_hint">CS Logo shown — drag anywhere on screen to reposition</string>
+    <!-- Sidebar Profile Files -->
+    <string name="home_nav_profile_files">Profile Files</string>
+    <!-- Custom Background & Glassmorphism -->
+    <string name="preference_category_background">Background &amp; Glassmorphism</string>
+    <string name="pref_custom_bg_pick_title">Custom Background (Image / GIF / Video)</string>
+    <string name="pref_custom_bg_pick_summary">Turns the whole launcher into frosted transparent glass like Zalith Launcher</string>
+    <string name="pref_custom_bg_remove_title">Remove Background</string>
+    <string name="pref_custom_bg_remove_summary">Restores default launcher images and solid panels</string>
+    <string name="pref_custom_bg_dim_title">Background Dim</string>
+    <string name="pref_custom_bg_dim_summary">Darkens background media slightly so text stays crisp</string>
+    <string name="pref_custom_bg_glass_title">Glass Panel Opacity</string>
+    <string name="pref_custom_bg_glass_summary">Controls frosted panel transparency over your background</string>
+    <string name="custom_bg_saved">Custom background applied — Glassmorphism enabled!</string>
+    <string name="custom_bg_removed">Background removed — default images restored</string>
+    <string name="custom_bg_failed">Could not load that image, GIF, or video file</string>
     <!-- Crash auto fix -->
     <string name="gc_subtitle">We analyzed the game logs and found a possible problem.</string>
     <string name="gc_subtitle_analyzing">Analyzing the game logs\u2026</string>

@@ -13,6 +13,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import com.craftstudio.cslauncher.R;
+import com.craftstudio.cslauncher.CSLauncherApplication;
+import com.craftstudio.cslauncher.LauncherActivity;
+import com.craftstudio.cslauncher.prefs.CustomSeekBarPreference;
+import com.craftstudio.cslauncher.utils.LauncherBackground;
 
 /**
  * Theme, color, orientation and animation settings of the launcher.
@@ -24,11 +28,91 @@ public class LauncherPreferenceAppearanceFragment extends LauncherPreferenceFrag
     }
 
 
+    private final androidx.activity.result.ActivityResultLauncher<String[]> mBgPicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null || getContext() == null) return;
+                final android.content.Context ctx = requireContext().getApplicationContext();
+                CSLauncherApplication.sExecutorService.execute(() -> {
+                    boolean ok = LauncherBackground.setFromUri(ctx, uri);
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(() -> {
+                        if (!isAdded()) return;
+                        android.widget.Toast.makeText(requireContext(),
+                                ok ? R.string.custom_bg_saved : R.string.custom_bg_failed,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        refreshBackgroundUI();
+                    });
+                });
+            });
+
     @Override
     public void onCreatePreferences(Bundle b, String str) {
         addPreferencesFromResource(R.xml.pref_appearance);
         setupCustomColorVisibility();
         setupAnimationPreference();
+        setupCustomBackgroundPreferences();
+    }
+
+    private void setupCustomBackgroundPreferences() {
+        Preference pick = findPreference("custom_bg_pick");
+        Preference remove = findPreference("custom_bg_remove");
+        CustomSeekBarPreference dim = findPreference("customBgDim");
+        CustomSeekBarPreference glass = findPreference("customBgGlassAlpha");
+        if (dim != null) {
+            dim.setSuffix(" %");
+            dim.setValue(com.craftstudio.cslauncher.prefs.LauncherPreferences.PREF_BG_DIM);
+            dim.setOnPreferenceChangeListener((p, v) -> {
+                if (v instanceof Integer && getActivity() instanceof LauncherActivity) {
+                    int val = (Integer) v;
+                    com.craftstudio.cslauncher.prefs.LauncherPreferences.PREF_BG_DIM = val;
+                    p.getSharedPreferences().edit().putInt("customBgDim", val).apply();
+                    ((LauncherActivity) getActivity()).refreshGlobalBackground();
+                }
+                return true;
+            });
+        }
+        if (glass != null) {
+            glass.setSuffix(" %");
+            glass.setValue(com.craftstudio.cslauncher.prefs.LauncherPreferences.PREF_GLASS_ALPHA);
+            glass.setOnPreferenceChangeListener((p, v) -> {
+                if (v instanceof Integer && getActivity() instanceof LauncherActivity) {
+                    int val = (Integer) v;
+                    com.craftstudio.cslauncher.prefs.LauncherPreferences.PREF_GLASS_ALPHA = val;
+                    p.getSharedPreferences().edit().putInt("customBgGlassAlpha", val).apply();
+                    ((LauncherActivity) getActivity()).refreshGlobalBackground();
+                }
+                return true;
+            });
+        }
+        if (pick != null) {
+            pick.setOnPreferenceClickListener(p -> {
+                mBgPicker.launch(new String[]{"image/*", "video/*"});
+                return true;
+            });
+        }
+        if (remove != null) {
+            remove.setOnPreferenceClickListener(p -> {
+                LauncherBackground.remove(requireContext());
+                android.widget.Toast.makeText(requireContext(), R.string.custom_bg_removed, android.widget.Toast.LENGTH_SHORT).show();
+                refreshBackgroundUI();
+                return true;
+            });
+        }
+        refreshBackgroundUI();
+    }
+
+    private void refreshBackgroundUI() {
+        if (!isAdded() || getContext() == null) return;
+        boolean hasBg = LauncherBackground.isGlassActive(requireContext());
+        Preference remove = findPreference("custom_bg_remove");
+        Preference dim = findPreference("customBgDim");
+        Preference glass = findPreference("customBgGlassAlpha");
+        if (remove != null) remove.setVisible(hasBg);
+        if (dim != null) dim.setVisible(hasBg);
+        if (glass != null) glass.setVisible(hasBg);
+        if (getActivity() instanceof LauncherActivity) {
+            ((LauncherActivity) getActivity()).refreshGlobalBackground();
+        }
     }
 
     /** The custom color is only relevant, and only shown, when the custom color source is selected */

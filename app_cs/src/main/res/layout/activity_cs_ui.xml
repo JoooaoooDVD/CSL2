@@ -4,9 +4,38 @@
     to its right, the top bar (brand, CS Friends bell, account, partners, help, settings) over
     the content area. The rail is the same on every phone; the dock scrolls when short.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cs_root_frame"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home_backdrop">
+
+    <!-- Full-launcher custom background layer (Image / Animated GIF / Looping Video) -->
+    <ImageView
+        android:id="@+id/cs_global_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <com.kdt.mcgui.CenterCropVideoView
+        android:id="@+id/cs_global_bg_video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/cs_global_bg_dim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#5905080E"
+        android:visibility="gone" />
+
+<LinearLayout
+    android:id="@+id/cs_ui_shell"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_home_backdrop"
@@ -115,6 +144,17 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_dock_manager"
                     android:tooltipText="@string/home_nav_manager" />
+
+                <ImageButton
+                    android:id="@+id/nav_profile_files"
+                    android:layout_width="@dimen/side_rail_item_width"
+                    android:layout_height="@dimen/side_rail_item_height"
+                    android:background="@drawable/bg_side_rail_item"
+                    android:contentDescription="@string/home_nav_profile_files"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_px_folder"
+                    android:tooltipText="@string/home_nav_profile_files" />
 
                 <ImageButton
                     android:id="@+id/nav_multiplayer"
@@ -333,3 +373,4 @@
             android:layout_weight="1" />
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

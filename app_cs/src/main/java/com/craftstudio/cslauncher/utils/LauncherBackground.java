@@ -59,6 +59,44 @@ public final class LauncherBackground {
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(PREF_KIND).apply();
     }
 
+    public static boolean isGlassActive(@NonNull Context context) {
+        return getKind(context) != null;
+    }
+
+    /** Creates a frosted translucent glass rounded panel drawable (Zalith-style). */
+    @NonNull
+    public static android.graphics.drawable.GradientDrawable makeGlassDrawable(
+            @NonNull Context context, float radiusDp, boolean withBorder) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int alphaPct = Math.max(15, Math.min(90,
+                PreferenceManager.getDefaultSharedPreferences(context).getInt("customBgGlassAlpha", 48)));
+        int fillAlpha = Math.round(alphaPct * 2.55f);
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        gd.setColor(android.graphics.Color.argb(fillAlpha, 14, 18, 28));
+        if (radiusDp > 0f) gd.setCornerRadius(radiusDp * density);
+        if (withBorder) gd.setStroke(Math.max(1, Math.round(density)), 0x2BFFFFFF);
+        return gd;
+    }
+
+    /** Returns the scrim dim ARGB color controlled by the Background Dim slider (0–85%). */
+    public static int getDimColor(@NonNull Context context) {
+        int dimPct = Math.max(0, Math.min(85,
+                PreferenceManager.getDefaultSharedPreferences(context).getInt("customBgDim", 35)));
+        return android.graphics.Color.argb(Math.round(dimPct * 2.55f), 5, 8, 14);
+    }
+
+    /** Starts an AnimatedImageDrawable (GIF/animated WebP) if supported. */
+    public static void startIfAnimated(@Nullable Drawable drawable, boolean play) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && drawable instanceof android.graphics.drawable.AnimatedImageDrawable) {
+            android.graphics.drawable.AnimatedImageDrawable anim =
+                    (android.graphics.drawable.AnimatedImageDrawable) drawable;
+            if (play) anim.start();
+            else anim.stop();
+        }
+    }
+
     /**
      * Copies the picked file and makes it the background. Blocking, do not call it on the UI thread.
      * @return whether the file was usable, the previous background is kept if it wasn't

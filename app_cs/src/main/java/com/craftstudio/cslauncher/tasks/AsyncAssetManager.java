@@ -60,12 +60,36 @@ public class AsyncAssetManager {
         });
     }
 
+    private static final int DEFAULT_CONTROL_VERSION = 2;
+
+    private static boolean needsDefaultControlRefresh(Context ctx) {
+        File marker = new File(Tools.DIR_DATA, ".default_ctrl_ver");
+        try {
+            if (!marker.exists()) return true;
+            String cur = Tools.read(marker.getAbsolutePath()).trim();
+            return Integer.parseInt(cur) < DEFAULT_CONTROL_VERSION;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    private static void markDefaultControlRefreshed(Context ctx) {
+        try {
+            File marker = new File(Tools.DIR_DATA, ".default_ctrl_ver");
+            if (marker.getParentFile() != null) //noinspection ResultOfMethodCallIgnored
+                marker.getParentFile().mkdirs();
+            Tools.write(marker.getAbsolutePath(), String.valueOf(DEFAULT_CONTROL_VERSION));
+        } catch (Throwable ignored) {}
+    }
+
     /** Unpack single files, with no regard to version tracking */
     public static void unpackSingleFiles(Context ctx){
         ProgressLayout.setProgress(ProgressLayout.EXTRACT_SINGLE_FILES, 0);
         sExecutorService.execute(() -> {
             try {
-                Tools.copyAssetFile(ctx, "default.json", Tools.CTRLMAP_PATH, false);
+                boolean resetDefaultCtrl = needsDefaultControlRefresh(ctx);
+                Tools.copyAssetFile(ctx, "default.json", Tools.CTRLMAP_PATH, resetDefaultCtrl);
+                if (resetDefaultCtrl) markDefaultControlRefreshed(ctx);
                 Tools.copyAssetFile(ctx, "launcher_profiles.json", Tools.DIR_GAME_NEW, false);
                 Tools.copyAssetFile(ctx,"resolv.conf",Tools.DIR_DATA, false);
             } catch (IOException e) {

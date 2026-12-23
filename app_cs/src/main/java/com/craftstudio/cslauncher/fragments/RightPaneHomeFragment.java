@@ -112,6 +112,7 @@ public class RightPaneHomeFragment extends Fragment implements ExtraListener<Voi
         mVideo = view.findViewById(R.id.right_pane_wallpaper_video);
         mVideo.setErrorListener(this::clearBackground);
         loadBackground();
+        applyGlassMode(view);
 
         // android:clipToOutline in XML only works from API 31: round the banner art and the
         // PLAY texture in code so every Android version gets the rounded corners
@@ -316,6 +317,8 @@ public class RightPaneHomeFragment extends Fragment implements ExtraListener<Voi
         ExtraCore.addExtraListener(ExtraConstants.REFRESH_VERSION_SPINNER, this);
         // The PLAY button carries the download state here, so the floating panel steps aside
         ProgressKeeper.addGlobalListener(mGlobalProgressListener);
+        View root = getView();
+        if (root != null) applyGlassMode(root);
         ProgressLayout progressLayout = requireActivity().findViewById(R.id.progress_layout);
         if (progressLayout != null) progressLayout.setHiddenByHost(true);
         if (mVideo != null) mVideo.resumePlayback();
@@ -816,8 +819,46 @@ public class RightPaneHomeFragment extends Fragment implements ExtraListener<Voi
      * Decoding is skipped entirely while the same artwork (profile + mtime) is already shown,
      * so profile refreshes never repeatedly decode large images.
      */
+    /**
+     * Zalith-style automatic glassmorphism: when a custom launcher background (Image / GIF / Video)
+     * is set, hide opaque home artwork & swap cards to frosted translucent glass so the background
+     * shines cleanly through. Removing the background automatically restores every image & card.
+     */
+    private void applyGlassMode(@NonNull View root) {
+        if (getContext() == null) return;
+        boolean glass = LauncherBackground.isGlassActive(requireContext());
+        View banner = root.findViewById(R.id.home_banner_frame);
+        View browserCard = root.findViewById(R.id.home_card_browser);
+        View managerCard = root.findViewById(R.id.home_card_manager);
+        View browserArt = root.findViewById(R.id.home_card_browser_art);
+        View managerArt = root.findViewById(R.id.home_card_manager_art);
+        if (glass) {
+            if (banner != null) banner.setBackground(LauncherBackground.makeGlassDrawable(requireContext(), 18f, true));
+            if (browserCard != null) browserCard.setBackground(LauncherBackground.makeGlassDrawable(requireContext(), 16f, true));
+            if (managerCard != null) managerCard.setBackground(LauncherBackground.makeGlassDrawable(requireContext(), 16f, true));
+            if (browserArt != null) browserArt.setVisibility(View.GONE);
+            if (managerArt != null) managerArt.setVisibility(View.GONE);
+            if (mWallpaper != null) mWallpaper.setVisibility(View.GONE);
+            if (mVideo != null) { mVideo.release(); mVideo.setVisibility(View.GONE); }
+        } else {
+            if (banner != null) banner.setBackgroundResource(R.drawable.bg_home_banner);
+            if (browserCard != null) browserCard.setBackgroundResource(R.drawable.bg_home_card_navy);
+            if (managerCard != null) managerCard.setBackgroundResource(R.drawable.bg_home_card_navy);
+            if (browserArt != null) browserArt.setVisibility(View.VISIBLE);
+            if (managerArt != null) managerArt.setVisibility(View.VISIBLE);
+            if (mWallpaper != null) mWallpaper.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void loadBackground() {
         if (mWallpaper == null || mVideo == null) return;
+        if (getContext() != null && LauncherBackground.isGlassActive(requireContext())) {
+            // Global background layer renders behind the entire launcher (Zalith glass mode)
+            mVideo.release();
+            mVideo.setVisibility(View.GONE);
+            mWallpaper.setVisibility(View.GONE);
+            return;
+        }
         String key = backgroundKey();
         // Same artwork already shown or being decoded: nothing to do. The load id is only
         // bumped AFTER this check, otherwise a refresh would drop the decode in flight and the

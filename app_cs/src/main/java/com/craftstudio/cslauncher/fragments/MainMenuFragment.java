@@ -350,6 +350,9 @@ public class MainMenuFragment extends Fragment {
             // Only a popup for now: the dock is marked once the manager really opens
             showContentPicker(true);
             return true;
+        } else if (navId == R.id.nav_profile_files) {
+            openProfileFileManager();
+            return true;
         } else if (navId == R.id.nav_controls) {
             // Touch controls customization: its own activity, the dock keeps the current tab
             startActivity(new android.content.Intent(requireContext(), com.craftstudio.cslauncher.CustomControlsActivity.class));
@@ -370,6 +373,26 @@ public class MainMenuFragment extends Fragment {
         }
         setActiveNav(navId);
         return true;
+    }
+
+    /** Opens the full built-in animated FileManagerFragment for the selected profile's folder */
+    private void openProfileFileManager() {
+        Instance instance = Instances.loadSelectedInstance();
+        if (instance == null) {
+            Toast.makeText(requireContext(), R.string.no_instance, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        File root = instance.getGameDirectory();
+        if (!FileUtils.ensureDirectorySilently(root)) {
+            Toast.makeText(requireContext(), R.string.gamedir_open_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String title = (instance.name != null && !instance.name.trim().isEmpty())
+                ? instance.name.trim()
+                : root.getName();
+        openPane(FileManagerFragment.class, FileManagerFragment.TAG,
+                FileManagerFragment.args(root, title, null));
+        setActiveNav(R.id.nav_profile_files);
     }
 
     /** Skins + capes of the selected account (local or Microsoft) */
@@ -416,6 +439,7 @@ public class MainMenuFragment extends Fragment {
         if (LogsFragment.TAG.equals(top)) setActiveNav(R.id.nav_logs);
         else if (PlayTimeFragment.TAG.equals(top)) setActiveNav(R.id.nav_playtime);
         else if (com.craftstudio.cslauncher.friends.ui.FriendsFragment.TAG.equals(top)) setActiveNav(R.id.nav_multiplayer);
+        else if (FileManagerFragment.TAG.equals(top)) setActiveNav(R.id.nav_profile_files);
         else if (top != null && (top.startsWith(ModsSearchFragment.TAG) || ModInstallFragment.TAG.equals(top)))
             setActiveNav(R.id.mod_store_button);
         else if (top != null && top.startsWith(ManageModsFragment.TAG))

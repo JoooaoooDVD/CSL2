@@ -31,6 +31,44 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:layout="@layout/item_settings_section" android:title="@string/preference_category_background">
+        <Preference android:layout="@layout/item_setting_row"
+            android:key="custom_bg_pick"
+            android:icon="@drawable/ic_px_image"
+            android:title="@string/pref_custom_bg_pick_title"
+            android:summary="@string/pref_custom_bg_pick_summary"
+            android:persistent="false"
+            android:widgetLayout="@layout/view_chevron" />
+        <Preference android:layout="@layout/item_setting_row"
+            android:key="custom_bg_remove"
+            android:icon="@drawable/ic_px_trash"
+            android:title="@string/pref_custom_bg_remove_title"
+            android:summary="@string/pref_custom_bg_remove_summary"
+            android:persistent="false" />
+        <com.craftstudio.cslauncher.prefs.CustomSeekBarPreference
+            android:key="customBgDim"
+            android:title="@string/pref_custom_bg_dim_title"
+            android:summary="@string/pref_custom_bg_dim_summary"
+            android:icon="@drawable/ic_px_sliders"
+            app:showSeekBarValue="true"
+            app:selectable="false"
+            android:defaultValue="35"
+            android:max="85"
+            app:min="0"
+            app:seekBarIncrement="5" />
+        <com.craftstudio.cslauncher.prefs.CustomSeekBarPreference
+            android:key="customBgGlassAlpha"
+            android:title="@string/pref_custom_bg_glass_title"
+            android:summary="@string/pref_custom_bg_glass_summary"
+            android:icon="@drawable/ic_px_layers_buffer"
+            app:showSeekBarValue="true"
+            app:selectable="false"
+            android:defaultValue="48"
+            android:max="90"
+            app:min="15"
+            app:seekBarIncrement="5" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:layout="@layout/item_settings_section" android:title="@string/preference_category_display">
         <!-- CS Launcher Plus is always horizontal - orientation is locked in ThemeManager -->
     </PreferenceCategory>

@@ -309,8 +309,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         bindValues();
         mControlLayout.setMenuListener(this);
 
-        mDrawerPullButton.setOnClickListener(v -> onClickedMenu());
-        drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        com.craftstudio.cslauncher.input.MenuLogoController.attach(mDrawerPullButton, false, this::onClickedMenu);
+        updateDrawerLockMode();
         launcherGLView.mCursorView.setCursorScale(LauncherPreferences.PREF_MOUSESCALE);
         weakCursor = new WeakReference<>(launcherGLView.mCursorView);
 
@@ -395,7 +395,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         } catch (Throwable th) {
             Tools.showError(this, th);
         }
-        mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
+        com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(mDrawerPullButton, false, mControlLayout.hasMenuButton());
+        com.craftstudio.cslauncher.input.MenuLogoController.applyPosition(mDrawerPullButton);
+        updateDrawerLockMode();
         mControlLayout.toggleControlVisible();
     }
 
@@ -584,8 +586,17 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         navDrawer.setAdapter(ingameControlsEditorArrayAdapter);
         navDrawer.setOnItemClickListener(ingameControlsEditorListener);
         setDrawerHeader(true);
-        mDrawerPullButton.setVisibility(View.VISIBLE);
+        com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(mDrawerPullButton, true, false);
         isInEditor = true;
+    }
+
+    private void updateDrawerLockMode() {
+        if (drawerLayout == null) return;
+        boolean hidden = !LauncherPreferences.PREF_MENU_LOGO_VISIBLE
+                || (mControlLayout != null && mControlLayout.hasMenuButton());
+        drawerLayout.setDrawerLockMode(hidden
+                ? DrawerLayout.LOCK_MODE_UNLOCKED
+                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
     }
 
     private void openLogOutput() {
@@ -614,6 +625,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 @Override
                 public void onButtonTransparencyChanged() {
                     mControlLayout.updateButtonOpacity();
+                }
+
+                @Override
+                public void onMenuLogoSizeChanged() {
+                    com.craftstudio.cslauncher.input.MenuLogoController.applySize(
+                            mDrawerPullButton, LauncherPreferences.PREF_MENU_LOGO_SIZE);
+                    com.craftstudio.cslauncher.input.MenuLogoController.applyPosition(mDrawerPullButton);
                 }
             };
         }
@@ -884,7 +902,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             mControlLayout.setModifiable(false);
             System.gc();
             mControlLayout.loadLayout(instance.getLaunchControls());
-            mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
+            com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(
+                    mDrawerPullButton, false, mControlLayout.hasMenuButton());
+            com.craftstudio.cslauncher.input.MenuLogoController.applyPosition(mDrawerPullButton);
+            updateDrawerLockMode();
         } catch (Exception e) {
             Tools.showError(this,e);
         }

@@ -11,13 +11,31 @@
         <item>dark</item>
     </string-array>
     <string-array name="color_source_names">
+        <item>CS Launcher Plus (Charcoal)</item>
         <item>Wallpaper colors (Android 12+)</item>
-        <item>CS Launcher Plus</item>
+        <item>Zalith Obsidian</item>
+        <item>Emerald Pulse</item>
+        <item>Amethyst Violet</item>
+        <item>Ocean Cyan</item>
+        <item>Crimson Flame</item>
+        <item>Amber Sunset</item>
+        <item>Sakura Rose</item>
+        <item>Cobalt Night</item>
+        <item>Mint Frost</item>
         <item>Custom color</item>
     </string-array>
     <string-array name="color_source_values">
-        <item>dynamic</item>
         <item>default</item>
+        <item>dynamic</item>
+        <item>zalith_obsidian</item>
+        <item>emerald_pulse</item>
+        <item>amethyst_violet</item>
+        <item>ocean_cyan</item>
+        <item>crimson_flame</item>
+        <item>amber_sunset</item>
+        <item>sakura_rose</item>
+        <item>cobalt_night</item>
+        <item>mint_frost</item>
         <item>custom</item>
     </string-array>
     <string-array name="animation_type_names">

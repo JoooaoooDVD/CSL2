@@ -96,6 +96,9 @@ public class SettingsHostFragment extends Fragment
         mRightColumn = view.findViewById(R.id.settings_right_column);
         mRightPane = view.findViewById(R.id.settings_right_pane_container);
         mRailPane = isTwoPane() ? view.findViewById(R.id.settings_left_pane_container) : null;
+        if (com.craftstudio.cslauncher.utils.LauncherBackground.isGlassActive(requireContext())) {
+            view.setBackground(com.craftstudio.cslauncher.utils.LauncherBackground.makeGlassDrawable(requireContext(), 0f, false));
+        }
         mHeaderArtRes = null;
 
         if (manager.findFragmentByTag(LEFT_PANE_TAG) != null

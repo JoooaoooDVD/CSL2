@@ -66,6 +66,12 @@ public class LauncherActivity extends BaseActivity {
 
     private FragmentContainerView mFragmentView;
     private ImageButton mSettingsButton;
+    private android.widget.ImageView mGlobalBgImage;
+    private com.kdt.mcgui.CenterCropVideoView mGlobalBgVideo;
+    private View mGlobalBgDim, mUiShell, mSideRail;
+    private android.graphics.drawable.Drawable mGlobalBgDrawable;
+    private String mGlobalBgKey;
+    private int mGlobalBgLoadId;
     @Nullable private com.craftstudio.cslauncher.friends.ui.FriendsBell mFriendsBell;
     private ProgressLayout mProgressLayout;
     private ProgressServiceKeeper mProgressServiceKeeper;
@@ -134,6 +140,75 @@ public class LauncherActivity extends BaseActivity {
             current = manager.findFragmentById(R.id.container_fragment);
         }
         if(current instanceof MainMenuFragment) ((MainMenuFragment) current).navigate(id);
+    }
+
+    /** Applies or removes the full-launcher custom background (Image / GIF / Video) and Zalith-style glass shell. */
+    public void refreshGlobalBackground() {
+        if (mGlobalBgImage == null || mGlobalBgVideo == null || mGlobalBgDim == null || mUiShell == null) return;
+        String kind = com.craftstudio.cslauncher.utils.LauncherBackground.getKind(this);
+        if (kind == null) {
+            mGlobalBgKey = null;
+            mGlobalBgLoadId++;
+            mGlobalBgVideo.release();
+            mGlobalBgVideo.setVisibility(View.GONE);
+            com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, false);
+            mGlobalBgDrawable = null;
+            mGlobalBgImage.setImageDrawable(null);
+            mGlobalBgImage.setVisibility(View.GONE);
+            mGlobalBgDim.setVisibility(View.GONE);
+            mUiShell.setBackgroundResource(R.drawable.bg_home_backdrop);
+            if (mSideRail != null) mSideRail.setBackgroundResource(R.drawable.bg_side_rail);
+            return;
+        }
+
+        // Glassmorphism active: make outer shell transparent & side rail frosted glass
+        mUiShell.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        mGlobalBgDim.setVisibility(View.VISIBLE);
+        mGlobalBgDim.setBackgroundColor(com.craftstudio.cslauncher.utils.LauncherBackground.getDimColor(this));
+        if (mSideRail != null) {
+            mSideRail.setBackground(com.craftstudio.cslauncher.utils.LauncherBackground.makeGlassDrawable(this, 0f, true));
+        }
+
+        java.io.File file = com.craftstudio.cslauncher.utils.LauncherBackground.getFile();
+        String newKey = kind + ":" + file.length() + ":" + file.lastModified();
+        if (newKey.equals(mGlobalBgKey)) {
+            if (com.craftstudio.cslauncher.utils.LauncherBackground.KIND_VIDEO.equals(kind)) {
+                mGlobalBgVideo.resumePlayback();
+            } else {
+                com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, true);
+            }
+            return;
+        }
+        mGlobalBgKey = newKey;
+        final int loadId = ++mGlobalBgLoadId;
+
+        if (com.craftstudio.cslauncher.utils.LauncherBackground.KIND_VIDEO.equals(kind)) {
+            com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, false);
+            mGlobalBgDrawable = null;
+            mGlobalBgImage.setImageDrawable(null);
+            mGlobalBgImage.setVisibility(View.GONE);
+            mGlobalBgVideo.setVisibility(View.VISIBLE);
+            mGlobalBgVideo.setVideoPath(file.getAbsolutePath());
+        } else {
+            mGlobalBgVideo.release();
+            mGlobalBgVideo.setVisibility(View.GONE);
+            CSLauncherApplication.sExecutorService.execute(() -> {
+                android.graphics.drawable.Drawable decoded =
+                        com.craftstudio.cslauncher.utils.LauncherBackground.decodeImage(file);
+                runOnUiThread(() -> {
+                    if (loadId != mGlobalBgLoadId || isFinishing() || isDestroyed()) return;
+                    if (decoded == null) {
+                        com.craftstudio.cslauncher.utils.LauncherBackground.remove(this);
+                        refreshGlobalBackground();
+                        return;
+                    }
+                    mGlobalBgDrawable = decoded;
+                    mGlobalBgImage.setImageDrawable(decoded);
+                    mGlobalBgImage.setVisibility(View.VISIBLE);
+                    com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(decoded, true);
+                });
+            });
+        }
     }
 
     private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
@@ -313,6 +388,18 @@ public class LauncherActivity extends BaseActivity {
         IconCacheJanitor.runJanitor();
 
         getWindow().setBackgroundDrawable(null);
+        mGlobalBgImage = findViewById(R.id.cs_global_bg_image);
+        mGlobalBgVideo = findViewById(R.id.cs_global_bg_video);
+        mGlobalBgDim = findViewById(R.id.cs_global_bg_dim);
+        mUiShell = findViewById(R.id.cs_ui_shell);
+        mSideRail = findViewById(R.id.cs_side_rail);
+        if (mGlobalBgVideo != null) {
+            mGlobalBgVideo.setErrorListener(() -> {
+                com.craftstudio.cslauncher.utils.LauncherBackground.remove(this);
+                refreshGlobalBackground();
+            });
+        }
+        refreshGlobalBackground();
         bindViews();
         mRequestPermissionLauncher = this.registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
@@ -633,6 +720,9 @@ public class LauncherActivity extends BaseActivity {
             com.craftstudio.cslauncher.friends.call.CallManager.get(this).ensureInboxListening();
         }
         if (StorageRoot.isSetupDone(this)) com.craftstudio.cslauncher.utils.ProfileShortcuts.refreshDynamic(this);
+        refreshGlobalBackground();
+        if (mGlobalBgVideo != null && mGlobalBgVideo.getVisibility() == View.VISIBLE) mGlobalBgVideo.resumePlayback();
+        com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, true);
         ContextExecutor.setActivity(this);
         InstanceInstaller.postInstallCheck(this);
         if (mStorageSetupDialog != null) mStorageSetupDialog.onHostResumed();
@@ -654,6 +744,8 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (mGlobalBgVideo != null) mGlobalBgVideo.pausePlayback();
+        com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, false);
         com.craftstudio.cslauncher.friends.call.CallManager.get(this).removeListener(mIncomingCallListener);
         ContextExecutor.clearActivity(this);
     }
@@ -678,6 +770,9 @@ public class LauncherActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        if (mGlobalBgVideo != null) mGlobalBgVideo.release();
+        com.craftstudio.cslauncher.utils.LauncherBackground.startIfAnimated(mGlobalBgDrawable, false);
+        mGlobalBgDrawable = null;
         super.onDestroy();
         mProgressLayout.cleanUpObservers();
         ProgressKeeper.removeTaskCountListener(mProgressLayout);

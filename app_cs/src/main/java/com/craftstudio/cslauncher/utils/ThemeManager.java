@@ -77,6 +77,39 @@ public final class ThemeManager {
             int color = preferences.getInt(PREF_CUSTOM_COLOR, DEFAULT_CUSTOM_COLOR);
             int overlay = getOverlayForColor(activity, color);
             if (overlay != 0) activity.getTheme().applyStyle(overlay, true);
+        } else {
+            int presetHue = presetHueFor(source);
+            if (presetHue >= 0) {
+                int overlay = getOverlayForHue(activity, presetHue);
+                if (overlay != 0) activity.getTheme().applyStyle(overlay, true);
+            }
+        }
+    }
+
+    private static int presetHueFor(@Nullable String source) {
+        if (source == null) return -1;
+        switch (source) {
+            case "zalith_obsidian": return 225;
+            case "emerald_pulse":   return 152;
+            case "amethyst_violet": return 282;
+            case "ocean_cyan":      return 192;
+            case "crimson_flame":   return 18;
+            case "amber_sunset":    return 48;
+            case "sakura_rose":     return 342;
+            case "cobalt_night":    return 252;
+            case "mint_frost":      return 170;
+            default:                return -1;
+        }
+    }
+
+    private static int getOverlayForHue(Activity activity, double hue) {
+        int count = 360 / HUE_STEP;
+        int index = ((int) Math.round(hue / HUE_STEP) % count + count) % count;
+        TypedArray overlays = activity.getResources().obtainTypedArray(R.array.theme_hue_overlays);
+        try {
+            return overlays.getResourceId(index, 0);
+        } finally {
+            overlays.recycle();
         }
     }
 
