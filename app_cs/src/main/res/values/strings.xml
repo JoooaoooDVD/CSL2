@@ -1673,12 +1673,6 @@
     <string name="perf_auto_options_summary">Opt-in: turns off entity shadows &amp; VSync and trims particles/biome blend before launch</string>
     <string name="perf_apply_recommended_title">Apply Recommended for This Device</string>
     <string name="perf_apply_recommended_summary">Automatically sets profile, RAM, resolution, SurfaceView, VSync and Auto Renderer</string>
-    <!-- Floating CS Launcher logo & Control editor -->
-    <string name="qs_menu_logo_size">CS Logo Size</string>
-    <string name="ce_hide_logo">Hide CS Logo</string>
-    <string name="ce_show_logo">Show CS Logo</string>
-    <string name="ce_logo_hidden_hint">CS Logo hidden — swipe from the right edge in-game to open menu</string>
-    <string name="ce_logo_shown_hint">CS Logo shown — drag anywhere on screen to reposition</string>
     <!-- Sidebar Profile Files -->
     <string name="home_nav_profile_files">Profile Files</string>
     <!-- Custom Background & Glassmorphism -->

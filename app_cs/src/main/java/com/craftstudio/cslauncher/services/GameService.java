@@ -45,13 +45,18 @@ public class GameService extends Service {
                 new Intent(this, GameActivity.class).setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
                  PendingIntent.FLAG_IMMUTABLE);
 
+        android.graphics.Bitmap largeIcon = null;
+        try {
+            largeIcon = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_cs_full);
+        } catch (Throwable ignored) {}
+
         NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(this, "channel_id")
                 .setContentTitle(getString(R.string.lazy_service_default_title))
                 .setContentText(getString(R.string.notification_game_runs))
                 .setContentIntent(contentIntent)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel,  getString(R.string.notification_terminate), pendingKillIntent)
                 .setSmallIcon(R.drawable.notif_icon)
-                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_cs_full))
+                .setLargeIcon(largeIcon)
                 .setNotificationSilent();
 
         Notification notification = notificationBuilder.build();

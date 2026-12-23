@@ -190,6 +190,34 @@ jobs:
           if [ "$MISSING" -ne 0 ]; then echo "libshaderc.so export verification FAILED"; exit 1; fi
           echo "OK: all 45 LWJGL-required shaderc functions present in libshaderc.so"
 
+      - name: Validate control JSON assets & remove-list guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          for name in ("default.json", "default_normal.json", "default_bedrock.json"):
+              p = pathlib.Path("app_cs/src/main/assets") / name
+              raw = p.read_bytes()
+              assert raw[:2] != b"PK", f"{name} must be plain JSON, not a binary ZIP"
+              data = json.loads(raw.decode("utf-8"))
+              assert 3 <= int(data["version"]) <= 9, f"{name}: bad version {data.get('version')}"
+              assert len(data.get("mControlDataList", [])) > 0, f"{name}: empty buttons"
+              for b in data["mControlDataList"]:
+                  assert not b.get("bitmapTag"), f"{name}: unexpected bitmapTag on {b.get('name')}"
+              print(f"OK {name}: v{data['version']}, {len(data['mControlDataList'])} btns, {len(data.get('mJoystickDataList', []))} joysticks")
+          assert (pathlib.Path("app_cs/src/main/assets/default.json").read_bytes()
+                  == pathlib.Path("app_cs/src/main/assets/default_normal.json").read_bytes()), "default.json != default_normal.json"
+          PY
+          if grep -rnE "CsMediaBridge|CS_PLAYER_DIR|CS-Media-Bridge|MenuLogoController" app_cs/src/main/java app_cs/src/main/res app_cs/src/main/AndroidManifest.xml; then
+            echo "ERROR: found forbidden leftover reference above"
+            exit 1
+          fi
+          echo "OK: asset and leftover-reference checks passed"
+
+      - name: Run JVM unit tests
+        run: gradle :app_cs:testFullDebugUnitTest --stacktrace
+
       - name: Build Debug .apk
         run: |
           gradle :app_cs:assembleFullDebug
@@ -204,6 +232,29 @@ jobs:
         run: |
           gradle :app_cs:assembleFullDebug -PcsAbi=armeabi-v7a
           mv app_cs/build/outputs/apk/full/debug/app_cs-full-debug.apk out/app-debug-full-arm32-v7a.apk
+
+      - name: Verify APK contents (controls, native libs, manifest hygiene)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("out/app-debug-full.apk") as z:
+              names = set(z.namelist())
+              required = [
+                  "assets/default.json",
+                  "assets/default_normal.json",
+                  "assets/default_bedrock.json",
+                  "lib/arm64-v8a/libpojavexec.so",
+              ]
+              for r in required:
+                  assert r in names, f"Missing {r} in APK"
+              for name in ("assets/default.json", "assets/default_normal.json", "assets/default_bedrock.json"):
+                  assert z.read(name)[:2] != b"PK", f"{name} inside APK is a binary ZIP!"
+              print("OK: APK contains valid control JSONs and libpojavexec.so")
+              for n in names:
+                  assert "CS-Media-Bridge" not in n, f"Unexpected {n}"
+          PY
 
       - name: Gen md5sums
         run: |

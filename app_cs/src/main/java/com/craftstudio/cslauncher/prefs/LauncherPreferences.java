@@ -94,10 +94,6 @@ public class LauncherPreferences {
     public static boolean PREF_MESA_GLTHREAD = false;
     public static boolean PREF_SHADER_CACHE = true;
     public static boolean PREF_AUTO_OPTIMIZE_MC = false;
-    public static int PREF_MENU_LOGO_SIZE = 44;
-    public static boolean PREF_MENU_LOGO_VISIBLE = true;
-    public static float PREF_MENU_LOGO_X = -1f;
-    public static float PREF_MENU_LOGO_Y = -1f;
     public static int PREF_BG_DIM = 35;
     public static int PREF_GLASS_ALPHA = 48;
 
@@ -166,10 +162,6 @@ public class LauncherPreferences {
         PREF_MESA_GLTHREAD = DEFAULT_PREF.getBoolean("perfMesaGlThread", false);
         PREF_SHADER_CACHE = DEFAULT_PREF.getBoolean("perfShaderCache", true);
         PREF_AUTO_OPTIMIZE_MC = DEFAULT_PREF.getBoolean("perfAutoOptimizeOptions", false);
-        PREF_MENU_LOGO_SIZE = DEFAULT_PREF.getInt("menuLogoSize", 44);
-        PREF_MENU_LOGO_VISIBLE = DEFAULT_PREF.getBoolean("menuLogoVisible", true);
-        PREF_MENU_LOGO_X = DEFAULT_PREF.getFloat("menuLogoX", -1f);
-        PREF_MENU_LOGO_Y = DEFAULT_PREF.getFloat("menuLogoY", -1f);
         PREF_BG_DIM = DEFAULT_PREF.getInt("customBgDim", 35);
         PREF_GLASS_ALPHA = DEFAULT_PREF.getInt("customBgGlassAlpha", 48);
 

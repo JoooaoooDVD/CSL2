@@ -58,14 +58,16 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 		mHintText = (TextView) mHint;
 		mLayoutName = findViewById(R.id.ce_layout_name);
 		View handle = findViewById(R.id.drawer_button);
-		com.craftstudio.cslauncher.input.MenuLogoController.attach(handle, true, this::openPanel);
+		CSAnimationEngine.attachPressFeedback(handle);
+
+		handle.setOnClickListener(v -> openPanel());
 		mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
 		mDrawerLayout.setScrimColor(0x8C030712);
 		mDrawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
 			@Override
 			public void onDrawerClosed(@NonNull View drawerView) {
 				// The handle comes back once the panel is gone
-				com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(handle, true, false);
+				handle.setVisibility(View.VISIBLE);
 				Motion.popIn(handle, 0, 0.7f);
 			}
 		});
@@ -102,21 +104,6 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 				Tools.showError(this, e);
 			}
 		}));
-		bindAction(R.id.ce_browse_controls, () -> {
-			Intent i = new Intent(this, LauncherActivity.class);
-			i.putExtra("open_controls_browser", true);
-			i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-			startActivity(i);
-			finish();
-		});
-		bindAction(R.id.ce_toggle_logo, () -> {
-			LauncherPreferences.PREF_MENU_LOGO_VISIBLE = !LauncherPreferences.PREF_MENU_LOGO_VISIBLE;
-			com.craftstudio.cslauncher.input.MenuLogoController.saveState();
-			com.craftstudio.cslauncher.input.MenuLogoController.applyVisibility(handle, true, false);
-			updateLogoToggleLabel();
-			showHint(LauncherPreferences.PREF_MENU_LOGO_VISIBLE ? R.string.ce_logo_shown_hint : R.string.ce_logo_hidden_hint, 3500);
-		});
-		updateLogoToggleLabel();
 		bindAction(R.id.ce_exit, () -> mControlLayout.askToExit(this));
 		// Hint: shown on start, goes away by itself (or when tapped)
 		mHint.setOnClickListener(v -> {
@@ -128,13 +115,6 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 		mHandler.postDelayed(mHideHint, 6000);
 
 		mControlLayout.setModifiable(true);
-	}
-
-	private void updateLogoToggleLabel() {
-		TextView label = findViewById(R.id.ce_toggle_logo_label);
-		if (label != null) {
-			label.setText(LauncherPreferences.PREF_MENU_LOGO_VISIBLE ? R.string.ce_hide_logo : R.string.ce_show_logo);
-		}
 	}
 
 	/** Panel action: closes the panel first, then runs the action */

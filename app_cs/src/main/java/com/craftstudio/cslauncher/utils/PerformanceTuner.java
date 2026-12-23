@@ -101,6 +101,14 @@ public final class PerformanceTuner {
         return Math.min(maxHeapMb, Math.max(256, maxHeapMb / 2));
     }
 
+    private static void logInfo(String msg) {
+        try {
+            Logger.appendToLog(msg);
+        } catch (UnsatisfiedLinkError ignored) {
+            // Safe in JVM unit tests or before native logger library is loaded
+        }
+    }
+
     /**
      * Appends safe, mobile-tuned JVM garbage collector flags unless the user already chose a GC
      * or selected the Stock ({@code off}) profile. Never adds {@code AlwaysPreTouch} or large pages.
@@ -122,7 +130,7 @@ public final class PerformanceTuner {
         }
 
         if (userPickedGc) {
-            Logger.appendToLog("[PerfTuner] Skipped GC preset because user specified a custom GC");
+            logInfo("[PerfTuner] Skipped GC preset because user specified a custom GC");
             return;
         }
 
@@ -138,15 +146,15 @@ public final class PerformanceTuner {
                 addIfMissing(runtimeArgs, userArgs, "-XX:G1ReservePercent=20");
                 addIfMissing(runtimeArgs, userArgs, "-XX:InitiatingHeapOccupancyPercent=15");
                 addIfMissing(runtimeArgs, userArgs, "-XX:G1HeapRegionSize=" + regionMb + "M");
-                Logger.appendToLog("[PerfTuner] Applied Java " + javaVersion + " G1GC (FPS Boost, region=" + regionMb + "M)");
+                logInfo("[PerfTuner] Applied Java " + javaVersion + " G1GC (FPS Boost, region=" + regionMb + "M)");
             } else {
                 addIfMissing(runtimeArgs, userArgs, "-XX:+UseG1GC");
                 addIfMissing(runtimeArgs, userArgs, "-XX:+ParallelRefProcEnabled");
                 addIfMissing(runtimeArgs, userArgs, "-XX:MaxGCPauseMillis=50");
-                Logger.appendToLog("[PerfTuner] Applied safe Java " + javaVersion + " G1GC (" + profile + ")");
+                logInfo("[PerfTuner] Applied safe Java " + javaVersion + " G1GC (" + profile + ")");
             }
         } else {
-            Logger.appendToLog("[PerfTuner] Using stock GC for Java " + javaVersion
+            logInfo("[PerfTuner] Using stock GC for Java " + javaVersion
                     + " (ram=" + maxHeapMb + "M, 32bit=" + is32Bit + ")");
         }
     }

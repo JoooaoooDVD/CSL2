@@ -236,37 +236,4 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/buttonTransparency_textView" />
 
-    <!-- CS Launcher logo size slider -->
-    <TextView
-        android:id="@+id/menuLogoSize_textView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/_5sdp"
-        android:gravity="center"
-        android:paddingEnd="5dp"
-        android:text="@string/qs_menu_logo_size"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/buttonTransparency_seekBar" />
-
-    <com.kdt.CustomSeekbar
-        android:id="@+id/menuLogoSize_seekBar"
-        android:layout_width="0dp"
-        android:layout_height="@dimen/_36sdp"
-        android:min="24"
-        android:max="96"
-        app:seekBarIncrement="2"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/menuLogoSize_textView" />
-
-    <TextView
-        android:id="@+id/menuLogoSize_textView_value"
-        android:layout_width="150dp"
-        android:layout_height="0dp"
-        android:gravity="end"
-        tools:text="44 dp"
-        app:layout_constraintBottom_toBottomOf="@id/menuLogoSize_textView"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/menuLogoSize_textView" />
-
 </androidx.constraintlayout.widget.ConstraintLayout>

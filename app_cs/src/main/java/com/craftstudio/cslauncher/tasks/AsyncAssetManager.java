@@ -60,7 +60,9 @@ public class AsyncAssetManager {
         });
     }
 
-    private static final int DEFAULT_CONTROL_VERSION = 2;
+    // Bumped to 3 so installs that received the binary-zip default.json from 84dce0f
+    // automatically refresh to the clean plain-JSON default.json.
+    private static final int DEFAULT_CONTROL_VERSION = 3;
 
     private static boolean needsDefaultControlRefresh(Context ctx) {
         File marker = new File(Tools.DIR_DATA, ".default_ctrl_ver");

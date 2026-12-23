@@ -256,7 +256,9 @@ public class GameRenderer {
                 + " | adreno=" + isAdreno + " | vulkan=" + hasVulkan
                 + " | ram=" + totalRamMb + "MB -> " + picked;
         Log.i(TAG, summary);
-        Logger.appendToLog(summary);
+        try {
+            Logger.appendToLog(summary);
+        } catch (Throwable ignored) {}
         return picked;
     }
 

@@ -185,6 +185,21 @@ Java_com_craftstudio_cslauncher_Logger_begin(JNIEnv *env, __attribute((unused)) 
     pthread_detach(logger);
 }
 
+static void ensure_logger_method_id(JNIEnv *env) {
+    if (logger_onEventLogged != NULL) return;
+    jclass eventLogListener = (*env)->FindClass(env, "com/craftstudio/cslauncher/Logger$eventLogListener");
+    if (eventLogListener == NULL) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return;
+    }
+    logger_onEventLogged = (*env)->GetMethodID(env, eventLogListener, "onEventLogged", "(Ljava/lang/String;)V");
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        logger_onEventLogged = NULL;
+    }
+    (*env)->DeleteLocalRef(env, eventLogListener);
+}
+
 JNIEXPORT void JNICALL Java_com_craftstudio_cslauncher_Logger_appendToLog(JNIEnv *env, __attribute((unused)) jclass clazz, jstring text) {
     if (text == NULL) return;
     jsize appendStringLength = (*env)->GetStringUTFLength(env, text);
@@ -196,10 +211,13 @@ JNIEXPORT void JNICALL Java_com_craftstudio_cslauncher_Logger_appendToLog(JNIEnv
     newChars[appendStringLength] = '\n';
     newChars[appendStringLength+1] = 0;
     if(recordBuffer(newChars, appendStringLength+1) && logListener != NULL) {
-        (*env)->CallVoidMethod(env, logListener, logger_onEventLogged, text);
-        if ((*env)->ExceptionCheck(env)) {
-            (*env)->ExceptionDescribe(env);
-            (*env)->ExceptionClear(env);
+        ensure_logger_method_id(env);
+        if (logger_onEventLogged != NULL) {
+            (*env)->CallVoidMethod(env, logListener, logger_onEventLogged, text);
+            if ((*env)->ExceptionCheck(env)) {
+                (*env)->ExceptionDescribe(env);
+                (*env)->ExceptionClear(env);
+            }
         }
     }
     free(newChars);
@@ -207,6 +225,7 @@ JNIEXPORT void JNICALL Java_com_craftstudio_cslauncher_Logger_appendToLog(JNIEnv
 
 JNIEXPORT void JNICALL
 Java_com_craftstudio_cslauncher_Logger_setLogListener(JNIEnv *env, __attribute((unused)) jclass clazz, jobject log_listener) {
+    ensure_logger_method_id(env);
     jobject logListenerLocal = logListener;
     if(log_listener == NULL) {
         logListener = NULL;
