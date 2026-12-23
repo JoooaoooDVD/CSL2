@@ -177,6 +177,7 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
             final List<String> javaArgs = extras.getStringArrayList("javaArgs");
             final Uri resourceUri = extras.getParcelable("modUri");
             final String jarPath = extras.getString("modPath");
+            final String selectedRuntimeName = extras.getString("selectedRuntime");
             android.widget.TextView title = findViewById(R.id.awt_title);
             if (title != null) {
                 String shown = jarPath != null ? new File(jarPath).getName()
@@ -185,9 +186,9 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
             }
             if(jarPath != null) {
                 File jarFile = new File(jarPath);
-                startModInstaller(jarFile, javaArgs);
+                startModInstaller(jarFile, javaArgs, selectedRuntimeName);
             }else {
-                CSLauncherApplication.sExecutorService.execute(()->startModInstallerWithUri(resourceUri, javaArgs));
+                CSLauncherApplication.sExecutorService.execute(()->startModInstallerWithUri(resourceUri, javaArgs, selectedRuntimeName));
             }
             if(extras.getBoolean("openLogOutput", false)) openLogOutput(null);
         } catch (Throwable th) {
@@ -203,26 +204,37 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
         });
     }
 
-    private void startModInstallerWithUri(Uri uri, List<String> javaArgs) {
+    private void startModInstallerWithUri(Uri uri, List<String> javaArgs, String selectedRuntimeName) {
         if(uri == null) {
-            startModInstaller(null, javaArgs);
+            startModInstaller(null, javaArgs, selectedRuntimeName);
             return;
         }
         try {
-            File cacheFile = new File(getCacheDir(), "mod-installer-temp");
+            File cacheFile = new File(getCacheDir(), "mod-installer-temp.jar");
             InputStream contentStream = getContentResolver().openInputStream(uri);
             if(contentStream == null) throw new IOException("Failed to open content stream");
             try (FileOutputStream fileOutputStream = new FileOutputStream(cacheFile)) {
                 IOUtils.copy(contentStream, fileOutputStream);
             }
             contentStream.close();
-            startModInstaller(cacheFile, javaArgs);
+            startModInstaller(cacheFile, javaArgs, selectedRuntimeName);
         }catch (IOException e) {
             Tools.showError(this, e, true);
         }
     }
 
     public Runtime selectRuntime(int javaVersion) {
+        return selectRuntime(javaVersion, null);
+    }
+
+    public Runtime selectRuntime(int javaVersion, String overrideRuntimeName) {
+        if (overrideRuntimeName != null && !overrideRuntimeName.trim().isEmpty()
+                && !"auto".equalsIgnoreCase(overrideRuntimeName.trim())) {
+            try {
+                Runtime chosen = MultiRTUtils.forceReread(overrideRuntimeName.trim());
+                if (chosen != null) return chosen;
+            } catch (Throwable ignored) {}
+        }
         if(javaVersion == -1) {
             finalErrorDialog(getString(R.string.execute_jar_failed_to_read_file));
             return null;
@@ -235,7 +247,7 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
         return MultiRTUtils.forceReread(nearestRuntime);
     }
 
-    private static class JarFileProperties {
+    public static final class JarFileProperties {
         public final String mainClass;
         public final int minJavaVersion;
 
@@ -245,20 +257,21 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
         }
 
         public static JarFileProperties read(File file) throws IOException {
+            if (file == null || !file.isFile()) return null;
             try (JarFile jarFile = new JarFile(file)) {
                 Manifest manifest = jarFile.getManifest();
                 if(manifest == null) return null;
                 Attributes mainAttrs = manifest.getMainAttributes();
                 if(mainAttrs == null) return null;
                 String mainClass = mainAttrs.getValue("Main-Class");
-                if(mainClass == null) return null;
+                if(mainClass == null || mainClass.trim().isEmpty()) return null;
                 int javaVersion = getJavaVersion(jarFile, mainClass);
-                return new JarFileProperties(mainClass, javaVersion);
+                return new JarFileProperties(mainClass.trim(), javaVersion);
             }
         }
     }
 
-    private void runModInstaller(File modFile, List<String> javaArgs) {
+    private void runModInstaller(File modFile, List<String> javaArgs, String selectedRuntimeName) {
         JarFileProperties jarFileProperties = null;
         try {
             jarFileProperties = JarFileProperties.read(modFile);
@@ -269,12 +282,13 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
             finalErrorDialog(getString(R.string.execute_jar_failed_to_read_file));
             return;
         }
-        Runtime selectedRuntime = selectRuntime(jarFileProperties.minJavaVersion);
-        launchJavaRuntime(selectedRuntime, javaArgs,  modFile, jarFileProperties.mainClass);
+        Runtime selectedRuntime = selectRuntime(jarFileProperties.minJavaVersion, selectedRuntimeName);
+        if (selectedRuntime == null) return;
+        launchJavaRuntime(selectedRuntime, javaArgs, modFile, jarFileProperties.mainClass);
     }
 
-    private void startModInstaller(File modFile, List<String> javaArgs) {
-        new Thread(() -> runModInstaller(modFile, javaArgs), "JREMainThread").start();
+    private void startModInstaller(File modFile, List<String> javaArgs, String selectedRuntimeName) {
+        new Thread(() -> runModInstaller(modFile, javaArgs, selectedRuntimeName), "JREMainThread").start();
     }
 
     private void finalErrorDialog(CharSequence msg) {

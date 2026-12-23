@@ -48,6 +48,7 @@ import com.craftstudio.cslauncher.friends.GlobalChatApi;
 import com.craftstudio.cslauncher.friends.JoinWorld;
 import com.craftstudio.cslauncher.friends.RemoteSkins;
 import com.craftstudio.cslauncher.utils.CSAnimationEngine;
+import com.craftstudio.cslauncher.utils.LauncherBackground;
 import com.craftstudio.cslauncher.utils.motion.Motion;
 
 import java.util.ArrayList;
@@ -96,6 +97,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private final TextView mTitle, mSubtitle, mSend;
     private final EditText mInput;
     private final View mReplyBar, mAttach;
+    @Nullable private final TextView mGif;
     private final TextView mReplyTitle, mReplyBody;
 
     private final FriendsClient mClient = FriendsClient.get();
@@ -158,10 +160,11 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mReplyTitle = root.findViewById(R.id.fp_reply_title);
         mReplyBody = root.findViewById(R.id.fp_reply_body);
         mAttach = root.findViewById(R.id.fp_attach);
+        mGif = root.findViewById(R.id.fp_gif);
 
-        // Style shared chrome for the dark glass hub
+        // Style shared chrome for CS Launcher Plus neutral obsidian/glass hub
         if (mTabBar != null) {
-            mTabBar.setBackground(glassBox("#11151E", "#232B3D", 14));
+            mTabBar.setBackground(glassBox("#111115", "#2E2E35", 14));
         }
         styleComposerChrome();
 
@@ -183,6 +186,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         CSAnimationEngine.attachPressFeedback(mBack);
         CSAnimationEngine.attachPressFeedback(mClose);
         CSAnimationEngine.attachPressFeedback(mAttach);
+        if (mGif != null) {
+            CSAnimationEngine.attachPressFeedback(mGif);
+            mGif.setOnClickListener(v -> openGlobalGifPicker());
+        }
         CSAnimationEngine.attachPressFeedback(mSend);
 
         root.findViewById(R.id.fp_reply_close).setOnClickListener(v -> {
@@ -202,10 +209,14 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     private void styleComposerChrome() {
-        mInput.setBackground(glassBox("#141925", "#2B354B", 14));
-        mSend.setBackground(glassBox("#F1F5F9", "#FFFFFF", 14));
-        mSend.setTextColor(Color.parseColor("#0B0E14"));
-        mReplyBar.setBackground(glassBox("#162133", "#2A4266", 12));
+        mInput.setBackground(glassBox("#16161C", "#2E2E35", 14));
+        if (mGif != null) {
+            mGif.setBackground(glassBox("#1C1C22", "#34343D", 14));
+            mGif.setTextColor(Color.parseColor("#F3F5F9"));
+        }
+        mSend.setBackground(solidBox("#E6E8EE", "#FFFFFF", 14));
+        mSend.setTextColor(Color.parseColor("#0E0E11"));
+        mReplyBar.setBackground(glassBox("#1C1C23", "#3B3B44", 12));
     }
 
     public void showCloseButton() { mClose.setVisibility(View.VISIBLE); }
@@ -317,7 +328,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
 
         mTabBar.addView(tabPill(TAB_FRIENDS, "Friends", s.friends.size(), false, "#34D399"));
         mTabBar.addView(tabGap());
-        mTabBar.addView(tabPill(TAB_GLOBAL, "Global", 0, false, "#38BDF8"));
+        mTabBar.addView(tabPill(TAB_GLOBAL, "Global", 0, false, "#E6E8EE"));
         mTabBar.addView(tabGap());
         mTabBar.addView(tabPill(TAB_REQUESTS, "Requests", pendingCount, pendingCount > 0, "#F59E0B"));
         mTabBar.addView(tabGap());
@@ -337,8 +348,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         pill.setGravity(Gravity.CENTER);
         pill.setPadding(dp(12), dp(8), dp(12), dp(8));
         pill.setBackground(active
-                ? glassBox(index == TAB_GLOBAL ? "#12324A" : "#242C3E",
-                           index == TAB_GLOBAL ? "#38BDF8" : "#64748B", 11)
+                ? glassBox("#26262E", "#52525C", 11)
                 : transparentBox());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
         pill.setLayoutParams(lp);
@@ -360,16 +370,16 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         tv.setSingleLine(true);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
         tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
-        tv.setTextColor(Color.parseColor(active ? "#F8FAFC" : "#94A3B8"));
+        tv.setTextColor(Color.parseColor(active ? "#F3F5F9" : "#9CA3AF"));
         pill.addView(tv);
 
         if (index == TAB_GLOBAL && active) {
-            pill.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+            pill.addView(miniBadge("PLUS", "#1A1A20", "#4A4A55", "#F3F5F9"));
         } else if (badgeCount > 0) {
             pill.addView(miniBadge(String.valueOf(badgeCount),
-                    highlightDot ? "#78350F" : "#1E2534",
-                    highlightDot ? "#F59E0B" : "#334155",
-                    highlightDot ? "#FEF3C7" : "#CBD5E1"));
+                    highlightDot ? "#78350F" : "#22222A",
+                    highlightDot ? "#F59E0B" : "#3B3B44",
+                    highlightDot ? "#FEF3C7" : "#D4D4DC"));
         }
 
         pill.setOnClickListener(v -> {
@@ -459,17 +469,17 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     // ------------------------------------------------------------------ signed out hero
 
     private void renderSignedOutHero() {
-        LinearLayout card = glassCard("#141925", "#2B364F");
+        LinearLayout card = glassCard("#141418", "#2E2E35");
         LinearLayout top = hrow();
         top.setPadding(0, 0, 0, dp(4));
-        ImageView steve = roundedAvatar(null, null, 48, false, "#38BDF8");
+        ImageView steve = roundedAvatar(null, null, 48, false, "#3B3B44");
         top.addView(steve);
         LinearLayout info = vcol();
         LinearLayout titleRow = new LinearLayout(mCtx);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.addView(heading("CS Friends & Global Chat"));
-        titleRow.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        titleRow.addView(miniBadge("PLUS", "#26262D", "#4A4A55", "#F3F5F9"));
         info.addView(titleRow);
         info.addView(dim("Play with friends, chat globally & share worlds"));
         top.addView(info);
@@ -536,7 +546,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     private void renderAccountHero() {
-        LinearLayout card = gradientCard("#151C2B", "#10141E", "#2C3B56");
+        LinearLayout card = gradientCard("#19191F", "#121216", "#2E2E35");
 
         LinearLayout top = new LinearLayout(mCtx);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -556,7 +566,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         nameTv.setMaxLines(1);
         nameTv.setEllipsize(TextUtils.TruncateAt.END);
         nameRow.addView(nameTv);
-        nameRow.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        nameRow.addView(miniBadge("PLUS", "#26262D", "#4A4A55", "#F3F5F9"));
         names.addView(nameRow);
         names.addView(dim("@" + CsAccount.username() + "  ·  Online"));
         top.addView(names);
@@ -565,10 +575,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         final String numId = FriendLinks.numericId(CsAccount.code());
         TextView idChip = new TextView(mCtx);
         idChip.setText("ID  " + numId);
-        idChip.setTextColor(Color.parseColor("#E0F2FE"));
+        idChip.setTextColor(Color.parseColor("#F3F5F9"));
         idChip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         idChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        idChip.setBackground(glassBox("#102438", "#2B567D", 10));
+        idChip.setBackground(glassBox("#202026", "#3E3E48", 10));
         idChip.setPadding(dp(11), dp(7), dp(11), dp(7));
         CSAnimationEngine.attachPressFeedback(idChip);
         idChip.setOnClickListener(v -> {
@@ -578,10 +588,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         top.addView(idChip);
         card.addView(top);
 
-        // Sleek quick action pills
+        // Sleek quick action pills (matching CS Launcher Plus neutral chrome)
         LinearLayout actionRow = hrow();
-        TextView globalBtn = pillAction("Global Chat", "#0C4A6E", "#38BDF8", "#E0F2FE", v -> switchTab(TAB_GLOBAL));
-        TextView shareBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#F1F5F9", "#FFFFFF", "#0B0E14", v -> {
+        TextView globalBtn = pillAction("Global Chat", "#222229", "#3B3B44", "#F3F5F9", v -> switchTab(TAB_GLOBAL));
+        TextView shareBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#E6E8EE", "#FFFFFF", "#0E0E11", v -> {
             String msg = FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
             try { FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
             catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
@@ -595,7 +605,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
 
         if (!mHost.inGame()) {
             LinearLayout subRow = hrow();
-            TextView pwBtn = pillAction(mCtx.getString(R.string.friends_change_password), "#19202F", "#2D384F", "#CBD5E1",
+            TextView pwBtn = pillAction(mCtx.getString(R.string.friends_change_password), "#1B1B21", "#2E2E35", "#D4D4DC",
                     v -> AccountDialog.showChangePassword(mHost.activity()));
             TextView outBtn = pillAction(mCtx.getString(R.string.friends_sign_out), "#27181C", "#5B2933", "#FCA5A5", v -> {
                 mClient.signOut();
@@ -614,7 +624,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     // ------------------------------------------------------------------ add friend card
 
     private void renderAddFriendCard(boolean compact) {
-        LinearLayout card = glassCard("#131823", "#252E42");
+        LinearLayout card = glassCard("#141418", "#2E2E35");
         if (!compact) {
             card.addView(heading("Add a Friend"));
             card.addView(dim("Enter an 8-digit Friend ID, @username, invite link or CS- code"));
@@ -627,9 +637,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         EditText field = new EditText(mCtx);
         field.setHint(R.string.friends_add_hint_v2);
         field.setSingleLine(true);
-        field.setBackground(glassBox("#0E121B", "#2B364D", 12));
+        field.setBackground(glassBox("#0E0E11", "#2E2E35", 12));
         field.setTextColor(color(R.color.vl_text));
-        field.setHintTextColor(Color.parseColor("#64748B"));
+        field.setHintTextColor(Color.parseColor("#676D78"));
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         field.setPadding(dp(14), 0, dp(14), 0);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -638,7 +648,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         row.addView(field);
         row.addView(gap());
 
-        TextView add = pillAction(mCtx.getString(R.string.friends_add), "#F1F5F9", "#FFFFFF", "#0B0E14", v -> {
+        TextView add = pillAction(mCtx.getString(R.string.friends_add), "#E6E8EE", "#FFFFFF", "#0E0E11", v -> {
             String code = field.getText().toString().trim();
             if (code.isEmpty()) { Motion.shake(field); return; }
             hideKeyboard(field);
@@ -652,7 +662,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
 
         if (!compact) {
             LinearLayout shareRow = hrow();
-            TextView shareBtn = pillAction("Share My Friend Link  (go.craftstudios.site)", "#12293D", "#2E6A99", "#BAE6FD", v -> {
+            TextView shareBtn = pillAction("Share My Friend Link  (go.craftstudios.site)", "#1F1F26", "#3B3B44", "#F3F5F9", v -> {
                 String msg = FriendLinks.friendShareText(CsAccount.code(), CsAccount.displayName());
                 try { FriendLinks.shareText(mCtx, "Share CS Friend Link", msg); }
                 catch (Throwable t) { copy(msg, R.string.friends_id_copied); }
@@ -667,7 +677,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     // ------------------------------------------------------------------ friends list
 
     private void renderFriendsList(FriendsClient.Snapshot s) {
-        LinearLayout card = glassCard("#121722", "#242C40");
+        LinearLayout card = glassCard("#141418", "#2E2E35");
 
         LinearLayout headerRow = new LinearLayout(mCtx);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -675,14 +685,14 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         TextView hdr = heading(mCtx.getString(R.string.friends_list));
         headerRow.addView(hdr);
         if (!s.friends.isEmpty()) {
-            headerRow.addView(miniBadge(String.valueOf(s.friends.size()), "#1E2534", "#334155", "#CBD5E1"));
+            headerRow.addView(miniBadge(String.valueOf(s.friends.size()), "#222229", "#3B3B44", "#D4D4DC"));
         }
         card.addView(headerRow);
 
         if (s.friends.isEmpty()) {
             card.addView(body(mCtx.getString(R.string.friends_empty)));
             LinearLayout ctaRow = hrow();
-            TextView openGlobal = pillAction("Say Hi in Global Chat", "#0C4A6E", "#38BDF8", "#E0F2FE", v -> switchTab(TAB_GLOBAL));
+            TextView openGlobal = pillAction("Say Hi in Global Chat", "#E6E8EE", "#FFFFFF", "#0E0E11", v -> switchTab(TAB_GLOBAL));
             openGlobal.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
             openGlobal.setPadding(dp(16), 0, dp(16), 0);
             ctaRow.addView(openGlobal);
@@ -707,8 +717,8 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             LinearLayout row = new LinearLayout(mCtx);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackground(glassBox(f.hosting() ? "#132333" : "#181E2C",
-                                       f.hosting() ? "#2E6A99" : "#273145", 13));
+            row.setBackground(glassBox(f.hosting() ? "#1F2422" : "#1B1B21",
+                                       f.hosting() ? "#34D399" : "#2E2E35", 13));
             row.setPadding(dp(10), dp(9), dp(10), dp(9));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -716,7 +726,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             row.setLayoutParams(rlp);
             CSAnimationEngine.attachPressFeedback(row);
 
-            String dotHex = f.hosting() ? "#38BDF8" : f.online() ? "#34D399" : "#475569";
+            String dotHex = f.hosting() ? "#34D399" : f.online() ? "#34D399" : "#52525B";
             row.addView(avatarWithStatusDot(f.name, f.name, null, 42, dotHex, false));
 
             LinearLayout text = vcol();
@@ -731,8 +741,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 status = mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline);
             }
             TextView st = dim(status);
-            if (f.hosting()) st.setTextColor(Color.parseColor("#7DD3FC"));
-            else if (f.online()) st.setTextColor(Color.parseColor("#6EE7B7"));
+            if (f.hosting() || f.online()) st.setTextColor(Color.parseColor("#6EE7B7"));
             text.addView(st);
             row.addView(text);
 
@@ -745,7 +754,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 row.addView(gapSmall());
             }
             if (hosting) {
-                TextView inv = pillAction(mCtx.getString(R.string.friends_invite), "#F1F5F9", "#FFFFFF", "#0B0E14",
+                TextView inv = pillAction(mCtx.getString(R.string.friends_invite), "#E6E8EE", "#FFFFFF", "#0E0E11",
                         b -> act(() -> mClient.invite(f.id, p.address(), null, "java", e -> {
                             done(e);
                             if (e == null) { HostSettings.noteInvited(f.name); toast(R.string.friends_invite_sent); }
@@ -758,9 +767,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             int unread = mClient.unreadMessagesFrom(f.id);
             String chatLabel = unread > 0 ? "Chat · " + unread : "Chat";
             TextView chat = pillAction(chatLabel,
-                    unread > 0 ? "#064E3B" : "#1F2738",
-                    unread > 0 ? "#34D399" : "#34415A",
-                    unread > 0 ? "#D1FAE5" : "#E2E8F0",
+                    unread > 0 ? "#064E3B" : "#23232A",
+                    unread > 0 ? "#34D399" : "#3B3B44",
+                    unread > 0 ? "#D1FAE5" : "#F3F5F9",
                     b -> openChat(f.id, f.name));
             chat.setPadding(dp(10), 0, dp(10), 0);
             chat.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
@@ -796,32 +805,33 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 ? "Shared across CS Launcher  ·  Free PLUS tag active"
                 : "Global Chat offline: " + mGlobalError);
         mAttach.setVisibility(View.GONE);
+        if (mGif != null) mGif.setVisibility(View.VISIBLE);
         mComposer.setVisibility(View.VISIBLE);
         mInput.setHint("Message Global Chat…");
 
         mContent.removeAllViews();
 
-        // Compact info strip
+        // Compact info strip (neutral obsidian/glass)
         LinearLayout banner = new LinearLayout(mCtx);
         banner.setOrientation(LinearLayout.HORIZONTAL);
         banner.setGravity(Gravity.CENTER_VERTICAL);
-        banner.setBackground(glassBox("#102133", "#244A6E", 12));
+        banner.setBackground(glassBox("#16161C", "#2E2E35", 12));
         banner.setPadding(dp(12), dp(8), dp(12), dp(8));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.bottomMargin = dp(10);
         banner.setLayoutParams(blp);
         TextView info = new TextView(mCtx);
-        info.setText("Tap any player to Reply, Add Friend or Copy ID");
-        info.setTextColor(Color.parseColor("#BAE6FD"));
+        info.setText("Tap any player to Reply, Add Friend or Copy ID  ·  GIFs supported");
+        info.setTextColor(Color.parseColor("#D4D4DC"));
         info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         info.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         banner.addView(info);
-        banner.addView(miniBadge("PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE"));
+        banner.addView(miniBadge("PLUS", "#26262D", "#4A4A55", "#F3F5F9"));
         mContent.addView(banner);
 
         if (mGlobalMessages.isEmpty()) {
-            LinearLayout empty = glassCard("#131823", "#252E42");
+            LinearLayout empty = glassCard("#141418", "#2E2E35");
             empty.addView(heading(mGlobalLoading ? "Loading messages…" : "No messages yet"));
             empty.addView(body(mGlobalError != null
                     ? "Could not reach Global Chat: " + mGlobalError
@@ -910,7 +920,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         mGlobalIo.execute(() -> {
             String err = null;
             try {
-                GlobalChatApi.send(token, text, replyId);
+                GlobalChatApi.send(token, text, null, null, replyId);
             } catch (Exception e) {
                 err = e.getMessage() == null ? "Failed to send" : e.getMessage();
             }
@@ -929,6 +939,41 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         });
     }
 
+    private void openGlobalGifPicker() {
+        if (mTab != TAB_GLOBAL || mChatWith != null) return;
+        String token = CsAccount.token();
+        if (token == null) { toast("Sign in to CS Friends first"); return; }
+        GifPickerDialog.show(mHost.activity(), gif -> sendGlobalGif(gif.gifUrl));
+    }
+
+    private void sendGlobalGif(@NonNull String gifUrl) {
+        if (mGlobalSending) return;
+        String token = CsAccount.token();
+        if (token == null) { toast("Sign in to CS Friends first"); return; }
+        mGlobalSending = true;
+        if (mGif != null) mGif.setAlpha(0.5f);
+        final Long replyId = mGlobalReplyTo == null ? null : mGlobalReplyTo.id;
+        mGlobalIo.execute(() -> {
+            String err = null;
+            try {
+                GlobalChatApi.send(token, "", gifUrl, "gif", replyId);
+            } catch (Exception e) {
+                err = e.getMessage() == null ? "Failed to send GIF" : e.getMessage();
+            }
+            final String fErr = err;
+            mMain.post(() -> {
+                mGlobalSending = false;
+                if (mGif != null) mGif.setAlpha(1f);
+                if (fErr != null) {
+                    toast(fErr);
+                } else {
+                    setGlobalReply(null);
+                    fetchGlobalMessages(false);
+                }
+            });
+        });
+    }
+
     private void onSendClicked() {
         if (mTab == TAB_GLOBAL && mChatWith == null) sendGlobalChat();
         else sendChat();
@@ -939,11 +984,11 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private void renderInvites() {
         List<FriendsClient.Invite> invites = mClient.openInvites();
         if (invites.isEmpty()) return;
-        LinearLayout card = glassCard("#132030", "#295478");
+        LinearLayout card = glassCard("#18181E", "#3B3B44");
         card.addView(heading(mCtx.getString(R.string.friends_invites) + "  ·  " + invites.size()));
         for (FriendsClient.Invite v : invites) {
-            LinearLayout row = glassRow("#17273A", "#2C5E87");
-            row.addView(avatarWithStatusDot(v.from, v.from, null, 38, "#38BDF8", false));
+            LinearLayout row = glassRow("#1E1E25", "#34343D");
+            row.addView(avatarWithStatusDot(v.from, v.from, null, 38, "#34D399", false));
             LinearLayout text = vcol();
             text.addView(strong(v.from));
             String world = v.world == null || v.world.isEmpty() ? v.address : v.world + " · " + v.address;
@@ -969,7 +1014,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     private void renderRequests(FriendsClient.Snapshot s) {
-        LinearLayout card = glassCard("#121722", "#242C40");
+        LinearLayout card = glassCard("#141418", "#2E2E35");
         card.addView(heading(mCtx.getString(R.string.friends_requests) + (s.requests.isEmpty() ? "" : "  ·  " + s.requests.size())));
         if (s.requests.isEmpty() && mClient.openInvites().isEmpty()) {
             card.addView(body("No pending friend requests or world invites right now."));
@@ -978,8 +1023,8 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         }
         if (s.requests.isEmpty()) return;
         for (FriendsClient.Request q : s.requests) {
-            LinearLayout row = glassRow("#181E2C", "#283247");
-            row.addView(avatarWithStatusDot(q.name, q.name, null, 38, q.incoming ? "#F59E0B" : "#64748B", false));
+            LinearLayout row = glassRow("#1B1B21", "#2E2E35");
+            row.addView(avatarWithStatusDot(q.name, q.name, null, 38, q.incoming ? "#F59E0B" : "#676D78", false));
             LinearLayout text = vcol();
             text.addView(strong(q.name));
             text.addView(dim("ID " + FriendLinks.numericId(q.code) + (q.incoming ? "  ·  Incoming" : "  ·  Sent")));
@@ -994,7 +1039,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 row.addView(smallButton(mCtx.getString(R.string.friends_decline), R.drawable.bg_vl_btn_danger,
                         b -> act(() -> mClient.respond(q.id, false, this::done))));
             } else {
-                row.addView(miniBadge("PENDING", "#1E2534", "#334155", "#94A3B8"));
+                row.addView(miniBadge("PENDING", "#222229", "#3B3B44", "#9CA3AF"));
             }
             card.addView(row);
         }
@@ -1004,7 +1049,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     // ------------------------------------------------------------------ world sharing & host settings
 
     private void renderSharing() {
-        LinearLayout card = gradientCard("#141B29", "#111622", "#29354D");
+        LinearLayout card = gradientCard("#19191F", "#121216", "#2E2E35");
         card.addView(heading(mCtx.getString(R.string.friends_sharing_title)));
         if (!mHost.inGame()) {
             card.addView(body(mCtx.getString(R.string.friends_sharing_launcher)));
@@ -1038,7 +1083,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 addr.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
                 addr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
                 addr.setGravity(Gravity.CENTER);
-                addr.setBackground(glassBox("#0E1D2D", "#2E6A99", 12));
+                addr.setBackground(glassBox("#141418", "#3B3B44", 12));
                 addr.setPadding(dp(14), dp(12), dp(14), dp(12));
                 CSAnimationEngine.attachPressFeedback(addr);
                 addr.setOnClickListener(v -> copy(p.address(), R.string.friends_address_copied));
@@ -1053,7 +1098,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 copyBtn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
                 copyRow.addView(copyBtn);
                 copyRow.addView(gap());
-                TextView shareLinkBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#12293D", "#2E6A99", "#BAE6FD", v -> {
+                TextView shareLinkBtn = pillAction(mCtx.getString(R.string.friends_share_link), "#222229", "#3B3B44", "#F3F5F9", v -> {
                     String msg = FriendLinks.worldShareText(p.address() == null ? "" : p.address(), null);
                     try { FriendLinks.shareText(mCtx, "Share World Link", msg); }
                     catch (Throwable t) { copy(msg, R.string.friends_address_copied); }
@@ -1073,7 +1118,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 card.addView(eyebrow(count));
                 if (p.guestNames().isEmpty()) card.addView(dim(mCtx.getString(R.string.host_players_none)));
                 for (String name : p.guestNames()) {
-                    LinearLayout grow = glassRow("#181E2C", "#283247");
+                    LinearLayout grow = glassRow("#1B1B21", "#2E2E35");
                     grow.addView(avatarWithStatusDot(name, name, null, 34, "#34D399", false));
                     LinearLayout gtext = vcol();
                     gtext.addView(strong(name));
@@ -1123,7 +1168,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     private void renderHostSettings() {
-        LinearLayout card = glassCard("#121722", "#242C40");
+        LinearLayout card = glassCard("#141418", "#2E2E35");
         card.addView(heading(mCtx.getString(R.string.host_settings_title)));
         card.addView(eyebrow(mCtx.getString(R.string.host_section_access)));
         int access = HostSettings.access();
@@ -1188,9 +1233,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         motd.setHint(R.string.host_motd_placeholder);
         motd.setSingleLine(true);
         motd.setText(motdNow);
-        motd.setBackground(glassBox("#0E121B", "#2B364D", 12));
+        motd.setBackground(glassBox("#0E0E11", "#2E2E35", 12));
         motd.setTextColor(color(R.color.vl_text));
-        motd.setHintTextColor(Color.parseColor("#64748B"));
+        motd.setHintTextColor(Color.parseColor("#676D78"));
         motd.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         motd.setPadding(dp(14), 0, dp(14), 0);
         motd.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -1227,8 +1272,8 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         } else {
             card.addView(dim(mCtx.getString(R.string.host_known_hint)));
             for (String name : known) {
-                LinearLayout row = glassRow("#181E2C", "#283247");
-                row.addView(avatarWithStatusDot(name, name, null, 32, "#64748B", false));
+                LinearLayout row = glassRow("#1B1B21", "#2E2E35");
+                row.addView(avatarWithStatusDot(name, name, null, 32, "#676D78", false));
                 LinearLayout text = vcol();
                 text.addView(strong(name));
                 row.addView(text);
@@ -1278,9 +1323,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
             relay.setHint(R.string.host_relay_hint);
             relay.setSingleLine(true);
             relay.setText(HostSettings.relay());
-            relay.setBackground(glassBox("#0E121B", "#2B364D", 12));
+            relay.setBackground(glassBox("#0E0E11", "#2E2E35", 12));
             relay.setTextColor(color(R.color.vl_text));
-            relay.setHintTextColor(Color.parseColor("#64748B"));
+            relay.setHintTextColor(Color.parseColor("#676D78"));
             relay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             relay.setPadding(dp(14), 0, dp(14), 0);
             relay.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -1360,6 +1405,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                 : mCtx.getString(f.online() ? R.string.friends_online : R.string.friends_offline));
         mBack.setVisibility(View.VISIBLE);
         mAttach.setVisibility(View.VISIBLE);
+        if (mGif != null) mGif.setVisibility(View.GONE);
         mComposer.setVisibility(View.VISIBLE);
         mInput.setHint(R.string.friends_chat_hint);
 
@@ -1391,7 +1437,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         row.setLayoutParams(rlp);
 
         ImageView av = roundedAvatar(m.mine ? CsAccount.displayName() : mChatName,
-                m.mine ? CsAccount.username() : mChatName, 28, m.mine, m.mine ? "#38BDF8" : "#334155");
+                m.mine ? CsAccount.username() : mChatName, 28, m.mine, m.mine ? "#E6E8EE" : "#3B3B44");
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(28), dp(28));
         if (m.mine) alp.leftMargin = dp(7);
         else alp.rightMargin = dp(7);
@@ -1412,27 +1458,27 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         LinearLayout box = new LinearLayout(mCtx);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(m.mine
-                ? glassBox("#182B40", "#38BDF8", 14)
-                : glassBox("#171C28", "#2B354B", 14));
+                ? glassBox("#26262E", "#4A4A55", 14)
+                : glassBox("#19191F", "#2E2E35", 14));
         box.setPadding(dp(11), dp(7), dp(11), dp(8));
-        int textColor = Color.parseColor(m.mine ? "#F0F9FF" : "#E2E8F0");
+        int textColor = Color.parseColor(m.mine ? "#F3F5F9" : "#E5E7EB");
 
         if (m.replyTo != null) {
             LinearLayout quote = new LinearLayout(mCtx);
             quote.setOrientation(LinearLayout.VERTICAL);
-            quote.setBackground(glassBox("#111622", "#2C3B56", 9));
+            quote.setBackground(glassBox("#121216", "#35353E", 9));
             quote.setPadding(dp(9), dp(5), dp(9), dp(5));
             TextView who = new TextView(mCtx);
             who.setText(replyAuthor(m.replyFrom));
             who.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             who.setTypeface(null, Typeface.BOLD);
-            who.setTextColor(Color.parseColor("#7DD3FC"));
+            who.setTextColor(Color.parseColor("#E6E8EE"));
             TextView what = new TextView(mCtx);
             what.setText(m.replyBody == null || m.replyBody.isEmpty() ? mCtx.getString(R.string.chat_photo) : m.replyBody);
             what.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             what.setMaxLines(2);
             what.setEllipsize(TextUtils.TruncateAt.END);
-            what.setTextColor(Color.parseColor("#94A3B8"));
+            what.setTextColor(Color.parseColor("#9CA3AF"));
             quote.addView(who);
             quote.addView(what);
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1443,7 +1489,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         if (m.image != null) {
             ImageView iv = new ImageView(mCtx);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(glassBox("#11151E", "#2A3347", 10));
+            iv.setBackground(glassBox("#0E0E11", "#2E2E35", 10));
             iv.setAdjustViewBounds(true);
             AvatarLoader.applyRounding(iv, dp(10));
             int w = Math.min(maxWidth - dp(20), dp(230));
@@ -1470,7 +1516,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
                     || (inviter != null && inviter.hosting() && m.inviteAddress != null && m.inviteAddress.equals(inviter.address));
             sub.setText(live ? engine : mCtx.getString(R.string.chat_invite_expired, engine));
             sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            sub.setTextColor(Color.parseColor("#94A3B8"));
+            sub.setTextColor(Color.parseColor("#9CA3AF"));
             box.addView(sub);
             if (!m.mine && live) {
                 TextView join = pillAction(mCtx.getString(R.string.friends_join), "#065F46", "#34D399", "#ECFDF5",
@@ -1497,9 +1543,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView pinButton(String friendId) {
         boolean pinned = com.craftstudio.cslauncher.friends.FriendsNotifier.isPinned(friendId);
         TextView pin = pillAction(pinned ? "★" : "☆",
-                pinned ? "#422006" : "#1C2333",
-                pinned ? "#F59E0B" : "#313D54",
-                pinned ? "#FDE68A" : "#94A3B8",
+                pinned ? "#422006" : "#222229",
+                pinned ? "#F59E0B" : "#3B3B44",
+                pinned ? "#FDE68A" : "#9CA3AF",
                 null);
         pin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         pin.setPadding(dp(9), 0, dp(9), 0);
@@ -1723,7 +1769,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
 
     private ImageView roundedAvatar(@Nullable String displayName, @Nullable String username, int sizeDp, boolean isMine, String strokeHex) {
         ImageView iv = new ImageView(mCtx);
-        iv.setBackground(glassBox("#1B2333", strokeHex, Math.round(sizeDp * 0.25f)));
+        iv.setBackground(glassBox("#1B1B21", strokeHex, Math.round(sizeDp * 0.25f)));
         iv.setPadding(dp(1), dp(1), dp(1), dp(1));
         AvatarLoader.applyRounding(iv, dp(sizeDp) * 0.23f);
         AvatarLoader.into(iv, displayName, username, isMine);
@@ -1736,7 +1782,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private View avatarWithStatusDot(@Nullable String displayName, @Nullable String username, @Nullable Bitmap directFace, int sizeDp, String dotHex, boolean isMine) {
         FrameLayout frame = new FrameLayout(mCtx);
         ImageView iv = new ImageView(mCtx);
-        iv.setBackground(glassBox("#1B2333", "#2E3A52", Math.round(sizeDp * 0.25f)));
+        iv.setBackground(glassBox("#1B1B21", "#34343D", Math.round(sizeDp * 0.25f)));
         iv.setPadding(dp(1), dp(1), dp(1), dp(1));
         AvatarLoader.applyRounding(iv, dp(sizeDp) * 0.23f);
         if (directFace != null) {
@@ -1752,7 +1798,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         GradientDrawable dg = new GradientDrawable();
         dg.setShape(GradientDrawable.OVAL);
         dg.setColor(Color.parseColor(dotHex));
-        dg.setStroke(dp(2), Color.parseColor("#11151E"));
+        dg.setStroke(dp(2), Color.parseColor("#111115"));
         dot.setBackground(dg);
         FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dotSize, dotSize, Gravity.END | Gravity.BOTTOM);
         dlp.rightMargin = -dp(1);
@@ -1780,13 +1826,17 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private LinearLayout gradientCard(String topHex, String bottomHex, String strokeHex) {
         LinearLayout c = new LinearLayout(mCtx);
         c.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable gd = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(topHex), Color.parseColor(bottomHex)}
-        );
-        gd.setCornerRadius(dp(16));
-        gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
-        c.setBackground(gd);
+        if (LauncherBackground.isGlassActive(mCtx)) {
+            c.setBackground(LauncherBackground.makeGlassDrawable(mCtx, 16, true));
+        } else {
+            GradientDrawable gd = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Color.parseColor(topHex), Color.parseColor(bottomHex)}
+            );
+            gd.setCornerRadius(dp(16));
+            gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
+            c.setBackground(gd);
+        }
         int pad = dp(14);
         c.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1802,12 +1852,34 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         return r;
     }
 
+    /** Neutral frosted-glass drawable that automatically turns translucent over custom wallpapers. */
     private GradientDrawable glassBox(String fillHex, String strokeHex, int radiusDp) {
+        int baseColor = Color.parseColor(fillHex);
+        if (LauncherBackground.isGlassActive(mCtx) && isDarkNeutral(baseColor)) {
+            int alphaPct = Math.max(28, Math.min(82,
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(mCtx)
+                            .getInt("customBgGlassAlpha", 52)));
+            int a = Math.round(alphaPct * 2.55f);
+            baseColor = Color.argb(a, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
+        }
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(baseColor);
+        gd.setCornerRadius(dp(radiusDp));
+        gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
+        return gd;
+    }
+
+    private GradientDrawable solidBox(String fillHex, String strokeHex, int radiusDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(Color.parseColor(fillHex));
         gd.setCornerRadius(dp(radiusDp));
         gd.setStroke(Math.max(1, dp(1)), Color.parseColor(strokeHex));
         return gd;
+    }
+
+    private static boolean isDarkNeutral(int argb) {
+        int r = Color.red(argb), g = Color.green(argb), b = Color.blue(argb);
+        return r < 60 && g < 60 && b < 72;
     }
 
     private GradientDrawable transparentBox() {
@@ -1880,7 +1952,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView heading(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(Color.parseColor("#F1F5F9"));
+        t.setTextColor(Color.parseColor("#F3F5F9"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(mCtx, R.font.noto_sans_bold));
         return t;
@@ -1891,7 +1963,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         t.setText(text);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setTextColor(Color.parseColor("#F1F5F9"));
+        t.setTextColor(Color.parseColor("#F3F5F9"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         t.setTypeface(null, Typeface.BOLD);
         return t;
@@ -1900,7 +1972,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView body(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(Color.parseColor("#94A3B8"));
+        t.setTextColor(Color.parseColor("#9CA3AF"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         t.setLineSpacing(0, 1.18f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1914,7 +1986,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         t.setText(text);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setTextColor(Color.parseColor("#94A3B8"));
+        t.setTextColor(Color.parseColor("#9CA3AF"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         return t;
     }
@@ -1924,7 +1996,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         t.setLetterSpacing(0.08f);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(Color.parseColor("#64748B"));
+        t.setTextColor(Color.parseColor("#676D78"));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(14);
         t.setLayoutParams(lp);
@@ -1946,9 +2018,9 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private TextView pill(String text) {
         TextView t = new TextView(mCtx);
         t.setText(text);
-        t.setTextColor(Color.parseColor("#CBD5E1"));
+        t.setTextColor(Color.parseColor("#D4D4DC"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        t.setBackground(glassBox("#1E2638", "#323F59", 99));
+        t.setBackground(glassBox("#222229", "#3B3B44", 99));
         t.setPadding(dp(10), dp(4), dp(10), dp(4));
         return t;
     }
@@ -1968,7 +2040,7 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     }
 
     private LinearLayout settingRow(int icon, String title, String value, @Nullable String hint, @Nullable View action) {
-        LinearLayout row = glassRow("#171D2B", "#263044");
+        LinearLayout row = glassRow("#1B1B21", "#2E2E35");
         row.addView(iconTile(icon));
         row.addView(gap());
         LinearLayout text = vcol();
@@ -1990,10 +2062,10 @@ public final class FriendsPanel implements FriendsClient.Listener, E4mcPublisher
     private View iconTile(int icon) {
         ImageView iv = new ImageView(mCtx);
         iv.setImageResource(icon);
-        iv.setBackground(glassBox("#1E2638", "#313E57", 10));
+        iv.setBackground(glassBox("#23232A", "#3B3B44", 10));
         iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        iv.setImageTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E2E8F0")));
+        iv.setImageTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#E5E7EB")));
         iv.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
         return iv;
     }

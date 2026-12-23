@@ -4,9 +4,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -35,6 +37,7 @@ import com.craftstudio.cslauncher.friends.FriendLinks;
 import com.craftstudio.cslauncher.friends.FriendsClient;
 import com.craftstudio.cslauncher.friends.GlobalChatApi;
 import com.craftstudio.cslauncher.utils.CSAnimationEngine;
+import com.craftstudio.cslauncher.utils.LauncherBackground;
 import com.craftstudio.cslauncher.utils.motion.Motion;
 
 import java.util.List;
@@ -42,18 +45,33 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Upgraded Global Chat dialog & shared message-card builder for CS Launcher Plus.
+ * Upgraded Global Chat dialog &amp; shared message-card builder for CS Launcher Plus.
  *
- * <p>Uses the shared {@code cs-social} backend with a free {@code PLUS} badge and renders real
- * rounded Minecraft player heads ({@link AvatarLoader}) beside every message.</p>
+ * <p>Uses CS Launcher Plus's neutral obsidian/charcoal &amp; frosted-glass aesthetic, renders real
+ * rounded Minecraft player heads ({@link AvatarLoader}) beside every message, and supports inline
+ * animated Tenor GIFs ({@link GifPickerDialog}) interoperable with CS Launcher X and Pro.</p>
  */
 public final class GlobalChatDialog {
     private static final long REFRESH_MS = 4000L;
+
+    // CS Launcher Plus neutral obsidian / charcoal palette (matches colors_virtual_lan.xml)
+    private static final String COL_BG           = "#111115";
+    private static final String COL_BG_DARK      = "#0C0C0F";
+    private static final String COL_CARD         = "#1A1A20";
+    private static final String COL_CARD_MINE    = "#24242C";
+    private static final String COL_STROKE       = "#2E2E35";
+    private static final String COL_STROKE_MINE  = "#4A4A55";
+    private static final String COL_TEXT         = "#F3F5F9";
+    private static final String COL_TEXT_DIM     = "#9CA3AF";
+    private static final String COL_TEXT_FAINT   = "#676D78";
+    private static final String COL_PLATINUM     = "#E6E8EE";
+    private static final String COL_PLAT_TEXT    = "#0E0E11";
 
     private GlobalChatDialog() {}
 
     public static void show(@NonNull Activity activity) {
         final float dp = activity.getResources().getDisplayMetrics().density;
+        final boolean glass = LauncherBackground.isGlassActive(activity);
         final Handler main = new Handler(Looper.getMainLooper());
         final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "cs-global-chat");
@@ -67,13 +85,17 @@ public final class GlobalChatDialog {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable rootBg = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#121620"), Color.parseColor("#0D1017")}
-        );
-        rootBg.setCornerRadius(18 * dp);
-        rootBg.setStroke(Math.max(1, Math.round(dp)), Color.parseColor("#283044"));
-        root.setBackground(rootBg);
+        if (glass) {
+            root.setBackground(LauncherBackground.makeGlassDrawable(activity, 18, true));
+        } else {
+            GradientDrawable rootBg = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Color.parseColor(COL_BG), Color.parseColor(COL_BG_DARK)}
+            );
+            rootBg.setCornerRadius(18 * dp);
+            rootBg.setStroke(Math.max(1, Math.round(dp)), Color.parseColor(COL_STROKE));
+            root.setBackground(rootBg);
+        }
         int pad = Math.round(14 * dp);
         root.setPadding(pad, pad, pad, pad);
 
@@ -84,12 +106,12 @@ public final class GlobalChatDialog {
 
         TextView title = new TextView(activity);
         title.setText("Global Chat");
-        title.setTextColor(Color.parseColor("#F5F7FC"));
+        title.setTextColor(Color.parseColor(COL_TEXT));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title);
 
-        header.addView(makeBadge(activity, "PLUS", "#0C4A6E", "#38BDF8", "#7DD3FC", dp));
+        header.addView(makeBadge(activity, "PLUS", "#26262D", "#4A4A55", COL_TEXT, dp));
 
         View spacer = new View(activity);
         spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -97,17 +119,17 @@ public final class GlobalChatDialog {
 
         TextView closeBtn = new TextView(activity);
         closeBtn.setText("✕");
-        closeBtn.setTextColor(Color.parseColor("#CBD5E1"));
+        closeBtn.setTextColor(Color.parseColor(COL_TEXT_DIM));
         closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         closeBtn.setGravity(Gravity.CENTER);
-        closeBtn.setBackground(roundBox("#1B2130", "#2C354A", 99, dp));
+        closeBtn.setBackground(roundBox(COL_CARD, COL_STROKE, 99, dp));
         CSAnimationEngine.attachPressFeedback(closeBtn);
         header.addView(closeBtn, new LinearLayout.LayoutParams(Math.round(32 * dp), Math.round(32 * dp)));
         root.addView(header);
 
         TextView status = new TextView(activity);
         status.setText("Connecting to Global Chat…");
-        status.setTextColor(Color.parseColor("#94A3B8"));
+        status.setTextColor(Color.parseColor(COL_TEXT_DIM));
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         status.setPadding(0, Math.round(4 * dp), 0, Math.round(10 * dp));
         root.addView(status);
@@ -128,12 +150,13 @@ public final class GlobalChatDialog {
         replyBar.setGravity(Gravity.CENTER_VERTICAL);
         replyBar.setVisibility(View.GONE);
         replyBar.setPadding(Math.round(10 * dp), Math.round(7 * dp), Math.round(10 * dp), Math.round(7 * dp));
-        replyBar.setBackground(roundBox("#182133", "#2C4266", 12, dp));
-        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        replyBar.setBackground(roundBox("#1F1F26", "#3E3E48", 12, dp));
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rblp.topMargin = Math.round(8 * dp);
         replyBar.setLayoutParams(rblp);
         TextView replyLabel = new TextView(activity);
-        replyLabel.setTextColor(Color.parseColor("#93C5FD"));
+        replyLabel.setTextColor(Color.parseColor(COL_TEXT));
         replyLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         replyLabel.setMaxLines(1);
         replyLabel.setEllipsize(TextUtils.TruncateAt.END);
@@ -141,7 +164,7 @@ public final class GlobalChatDialog {
         replyBar.addView(replyLabel);
         TextView replyCancel = new TextView(activity);
         replyCancel.setText("✕");
-        replyCancel.setTextColor(Color.parseColor("#94A3B8"));
+        replyCancel.setTextColor(Color.parseColor(COL_TEXT_DIM));
         replyCancel.setPadding(Math.round(10 * dp), 0, Math.round(2 * dp), 0);
         replyCancel.setOnClickListener(v -> {
             replyTo[0] = null;
@@ -150,36 +173,54 @@ public final class GlobalChatDialog {
         replyBar.addView(replyCancel);
         root.addView(replyBar);
 
-        // Composer
+        // Composer (GIF button + Input + Send)
         LinearLayout composer = new LinearLayout(activity);
         composer.setOrientation(LinearLayout.HORIZONTAL);
         composer.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = Math.round(10 * dp);
         composer.setLayoutParams(clp);
+
+        TextView gifBtn = new TextView(activity);
+        gifBtn.setText("GIF");
+        gifBtn.setTextColor(Color.parseColor(COL_TEXT));
+        gifBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        gifBtn.setTypeface(null, Typeface.BOLD);
+        gifBtn.setGravity(Gravity.CENTER);
+        gifBtn.setBackground(roundBox(COL_CARD, COL_STROKE, 14, dp));
+        gifBtn.setPadding(Math.round(12 * dp), 0, Math.round(12 * dp), 0);
+        gifBtn.setEnabled(CsAccount.isSignedIn());
+        gifBtn.setAlpha(CsAccount.isSignedIn() ? 1f : 0.45f);
+        CSAnimationEngine.attachPressFeedback(gifBtn);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(44 * dp));
+        glp.rightMargin = Math.round(8 * dp);
+        composer.addView(gifBtn, glp);
 
         EditText input = new EditText(activity);
         input.setHint(CsAccount.isSignedIn() ? "Write a message…" : "Sign in to chat");
         input.setEnabled(CsAccount.isSignedIn());
         input.setSingleLine(true);
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.parseColor("#64748B"));
+        input.setHintTextColor(Color.parseColor(COL_TEXT_FAINT));
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        input.setBackground(roundBox("#171C27", "#2A3347", 14, dp));
+        input.setBackground(roundBox(COL_CARD, COL_STROKE, 14, dp));
         input.setPadding(Math.round(14 * dp), Math.round(10 * dp), Math.round(14 * dp), Math.round(10 * dp));
         input.setLayoutParams(new LinearLayout.LayoutParams(0, Math.round(44 * dp), 1f));
         composer.addView(input);
 
         TextView sendBtn = new TextView(activity);
         sendBtn.setText("Send");
-        sendBtn.setTextColor(Color.parseColor("#0B0E14"));
+        sendBtn.setTextColor(Color.parseColor(COL_PLAT_TEXT));
         sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         sendBtn.setTypeface(null, Typeface.BOLD);
         sendBtn.setGravity(Gravity.CENTER);
-        sendBtn.setBackground(roundBox("#F1F5F9", "#FFFFFF", 14, dp));
+        sendBtn.setBackground(roundBox(COL_PLATINUM, "#FFFFFF", 14, dp));
         CSAnimationEngine.attachPressFeedback(sendBtn);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(44 * dp));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(44 * dp));
         blp.leftMargin = Math.round(8 * dp);
         sendBtn.setLayoutParams(blp);
         sendBtn.setPadding(Math.round(18 * dp), 0, Math.round(18 * dp), 0);
@@ -208,7 +249,7 @@ public final class GlobalChatDialog {
                         if (msgs.isEmpty()) {
                             TextView empty = new TextView(activity);
                             empty.setText("No messages yet. Say hello!");
-                            empty.setTextColor(Color.parseColor("#64748B"));
+                            empty.setTextColor(Color.parseColor(COL_TEXT_FAINT));
                             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                             empty.setGravity(Gravity.CENTER);
                             empty.setPadding(0, Math.round(32 * dp), 0, Math.round(32 * dp));
@@ -219,7 +260,8 @@ public final class GlobalChatDialog {
                                 View row = buildMessageView(activity, m, dp, () ->
                                         showPlayerActions(activity, m, () -> {
                                             replyTo[0] = m;
-                                            replyLabel.setText("↩ Replying to " + m.senderName + ": " + clip(m.body, 42));
+                                            String snippet = m.body.isEmpty() && m.mediaUrl != null ? "[GIF]" : clip(m.body, 42);
+                                            replyLabel.setText("↩ Replying to " + m.senderName + ": " + snippet);
                                             Motion.reveal(replyBar);
                                             input.requestFocus();
                                         }));
@@ -240,7 +282,7 @@ public final class GlobalChatDialog {
             });
         };
 
-        Runnable sendAction = () -> {
+        Runnable sendText = () -> {
             if (sending[0]) return;
             String token = CsAccount.token();
             if (token == null) { Toast.makeText(activity, "Sign in to CS Friends first", Toast.LENGTH_SHORT).show(); return; }
@@ -252,7 +294,7 @@ public final class GlobalChatDialog {
             Long replyId = replyTo[0] == null ? null : replyTo[0].id;
             io.execute(() -> {
                 try {
-                    GlobalChatApi.send(token, text, replyId);
+                    GlobalChatApi.send(token, text, null, null, replyId);
                     main.post(() -> {
                         sending[0] = false;
                         sendBtn.setAlpha(1f);
@@ -270,11 +312,38 @@ public final class GlobalChatDialog {
                 }
             });
         };
-        sendBtn.setOnClickListener(v -> sendAction.run());
+
+        gifBtn.setOnClickListener(v -> {
+            String token = CsAccount.token();
+            if (token == null) { Toast.makeText(activity, "Sign in to CS Friends first", Toast.LENGTH_SHORT).show(); return; }
+            GifPickerDialog.show(activity, gif -> {
+                if (sending[0]) return;
+                sending[0] = true;
+                Long replyId = replyTo[0] == null ? null : replyTo[0].id;
+                io.execute(() -> {
+                    try {
+                        GlobalChatApi.send(token, "", gif.gifUrl, "gif", replyId);
+                        main.post(() -> {
+                            sending[0] = false;
+                            replyTo[0] = null;
+                            replyBar.setVisibility(View.GONE);
+                            load.run();
+                        });
+                    } catch (Exception e) {
+                        main.post(() -> {
+                            sending[0] = false;
+                            Toast.makeText(activity, e.getMessage() == null ? "Failed to send GIF" : e.getMessage(), Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                });
+            });
+        });
+
+        sendBtn.setOnClickListener(v -> sendText.run());
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
-                sendAction.run();
+                sendText.run();
                 return true;
             }
             return false;
@@ -308,9 +377,8 @@ public final class GlobalChatDialog {
     }
 
     /**
-     * Builds one sleek Global Chat row WITH a real rounded Minecraft player head avatar,
-     * incoming/outgoing alignment, crisp OWNER/PRO/PLUS badges, reply quote, and timestamp.
-     * Reused directly inside the redesigned {@link FriendsPanel} Global Chat tab!
+     * Builds one sleek Global Chat row in CS Launcher Plus's neutral obsidian/glass theme,
+     * with real rounded player head avatar, OWNER/PRO/PLUS badges, reply quote, and inline animated GIFs.
      */
     @NonNull
     public static View buildMessageView(
@@ -323,6 +391,7 @@ public final class GlobalChatDialog {
         final String myCode = CsAccount.code();
         final boolean isMine = (myId != null && !myId.isEmpty() && myId.equals(m.senderId))
                 || (myCode != null && !myCode.isEmpty() && myCode.equalsIgnoreCase(m.senderCode));
+        final boolean glass = LauncherBackground.isGlassActive(ctx);
 
         LinearLayout outer = new LinearLayout(ctx);
         outer.setOrientation(LinearLayout.HORIZONTAL);
@@ -335,7 +404,8 @@ public final class GlobalChatDialog {
         // Crisp rounded player head avatar
         int avatarSize = Math.round(34 * dp);
         ImageView avatar = new ImageView(ctx);
-        avatar.setBackground(roundBox("#1F2636", m.isOwnerSender() ? "#F59E0B" : (isMine ? "#38BDF8" : "#334155"), 9, dp));
+        avatar.setBackground(roundBox(COL_CARD,
+                m.isOwnerSender() ? "#F59E0B" : (isMine ? "#E6E8EE" : "#3B3B44"), 9, dp));
         int padAvatar = Math.round(1 * dp);
         avatar.setPadding(padAvatar, padAvatar, padAvatar, padAvatar);
         AvatarLoader.applyRounding(avatar, 8.5f * dp);
@@ -346,15 +416,19 @@ public final class GlobalChatDialog {
         alp.topMargin = Math.round(2 * dp);
         avatar.setLayoutParams(alp);
 
-        // Message bubble card
+        // Message bubble card (neutral obsidian charcoal or frosted glass)
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         if (m.isOwnerSender()) {
             card.setBackground(roundBox("#2A1E0A", "#D97706", 14, dp));
+        } else if (glass) {
+            GradientDrawable gd = LauncherBackground.makeGlassDrawable(ctx, 14, true);
+            if (isMine) gd.setColor(0xA6282830);
+            card.setBackground(gd);
         } else if (isMine) {
-            card.setBackground(roundBox("#182738", "#2E5B88", 14, dp));
+            card.setBackground(roundBox(COL_CARD_MINE, COL_STROKE_MINE, 14, dp));
         } else {
-            card.setBackground(roundBox("#171B26", "#262E40", 14, dp));
+            card.setBackground(roundBox(COL_CARD, COL_STROKE, 14, dp));
         }
         int ph = Math.round(11 * dp);
         int pv = Math.round(8 * dp);
@@ -372,7 +446,7 @@ public final class GlobalChatDialog {
         TextView name = new TextView(ctx);
         name.setText(m.senderName.isEmpty() ? m.senderUsername : m.senderName);
         name.setTextColor(m.isOwnerSender() ? Color.parseColor("#FDE68A")
-                : (isMine ? Color.parseColor("#7DD3FC") : Color.parseColor("#F1F5F9")));
+                : Color.parseColor(COL_TEXT));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         name.setTypeface(null, Typeface.BOLD);
         name.setMaxLines(1);
@@ -381,7 +455,7 @@ public final class GlobalChatDialog {
 
         if (m.isOwnerSender()) top.addView(makeBadge(ctx, "OWNER", "#78350F", "#F59E0B", "#FEF3C7", dp));
         if (m.isPro) top.addView(makeBadge(ctx, "PRO", "#4C1D95", "#8B5CF6", "#EDE9FE", dp));
-        if (m.isPlus()) top.addView(makeBadge(ctx, "PLUS", "#0C4A6E", "#38BDF8", "#E0F2FE", dp));
+        if (m.isPlus()) top.addView(makeBadge(ctx, "PLUS", "#26262D", "#52525C", COL_TEXT, dp));
 
         View hSpacer = new View(ctx);
         hSpacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
@@ -391,7 +465,7 @@ public final class GlobalChatDialog {
         if (!timeText.isEmpty()) {
             TextView tvTime = new TextView(ctx);
             tvTime.setText(timeText);
-            tvTime.setTextColor(Color.parseColor("#64748B"));
+            tvTime.setTextColor(Color.parseColor(COL_TEXT_FAINT));
             tvTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
             top.addView(tvTime);
         }
@@ -401,7 +475,7 @@ public final class GlobalChatDialog {
         if (!m.senderCode.isEmpty()) {
             TextView idTv = new TextView(ctx);
             idTv.setText("#" + FriendLinks.numericId(m.senderCode));
-            idTv.setTextColor(Color.parseColor("#64748B"));
+            idTv.setTextColor(Color.parseColor(COL_TEXT_FAINT));
             idTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
             idTv.setTypeface(Typeface.MONOSPACE);
             card.addView(idTv);
@@ -412,7 +486,7 @@ public final class GlobalChatDialog {
             LinearLayout quote = new LinearLayout(ctx);
             quote.setOrientation(LinearLayout.HORIZONTAL);
             quote.setGravity(Gravity.CENTER_VERTICAL);
-            quote.setBackground(roundBox("#111622", "#2C3A52", 8, dp));
+            quote.setBackground(roundBox("#141418", "#35353E", 8, dp));
             quote.setPadding(Math.round(8 * dp), Math.round(4 * dp), Math.round(8 * dp), Math.round(4 * dp));
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -422,7 +496,7 @@ public final class GlobalChatDialog {
 
             TextView rep = new TextView(ctx);
             rep.setText("↩ " + m.replySender + ": " + clip(m.replySnippet == null ? "" : m.replySnippet, 55));
-            rep.setTextColor(Color.parseColor("#94A3B8"));
+            rep.setTextColor(Color.parseColor(COL_TEXT_DIM));
             rep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
             rep.setMaxLines(1);
             rep.setEllipsize(TextUtils.TruncateAt.END);
@@ -430,16 +504,32 @@ public final class GlobalChatDialog {
             card.addView(quote);
         }
 
+        // Inline animated GIF / media preview
+        if (m.mediaUrl != null && !m.mediaUrl.trim().isEmpty()) {
+            final String url = m.mediaUrl.trim();
+            ImageView gifView = new ImageView(ctx);
+            gifView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            gifView.setBackground(roundBox("#0E0E11", COL_STROKE, 11, dp));
+            AvatarLoader.applyRounding(gifView, 11 * dp);
+            int mw = Math.round(220 * dp);
+            int mh = Math.round(138 * dp);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(mw, mh);
+            mlp.topMargin = Math.round(6 * dp);
+            card.addView(gifView, mlp);
+            GifPickerDialog.loadAnimatedInto(gifView, url, Math.round(400 * dp));
+            gifView.setOnClickListener(v -> showMediaPreview(ctx, url, m.senderName, dp));
+        }
+
         // Message body
-        TextView body = new TextView(ctx);
-        String content = m.body;
-        if (content.isEmpty() && m.mediaUrl != null) content = "[Media] " + m.mediaUrl;
-        body.setText(content);
-        body.setTextColor(Color.parseColor("#E2E8F0"));
-        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        body.setLineSpacing(0, 1.15f);
-        body.setPadding(0, Math.round(4 * dp), 0, 0);
-        card.addView(body);
+        if (!m.body.isEmpty()) {
+            TextView body = new TextView(ctx);
+            body.setText(m.body);
+            body.setTextColor(Color.parseColor("#E5E7EB"));
+            body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            body.setLineSpacing(0, 1.15f);
+            body.setPadding(0, Math.round(4 * dp), 0, 0);
+            card.addView(body);
+        }
 
         if (isMine) {
             outer.addView(card);
@@ -451,13 +541,37 @@ public final class GlobalChatDialog {
         return outer;
     }
 
+    private static void showMediaPreview(@NonNull Context ctx, @NonNull String url,
+                                         @NonNull String sender, float dp) {
+        if (!(ctx instanceof Activity)) return;
+        Activity act = (Activity) ctx;
+        ImageView iv = new ImageView(act);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setAdjustViewBounds(true);
+        iv.setBackgroundColor(0xFF0A0A0D);
+        int p = Math.round(8 * dp);
+        iv.setPadding(p, p, p, p);
+        GifPickerDialog.loadAnimatedInto(iv, url, Math.round(720 * dp));
+        AlertDialog d = new AlertDialog.Builder(act)
+                .setTitle(sender)
+                .setView(iv)
+                .setPositiveButton("Open Link", (dlg, which) -> {
+                    try { act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                    catch (Throwable ignored) {}
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        d.show();
+        iv.setOnClickListener(v -> d.dismiss());
+    }
+
     public static void showPlayerActions(@NonNull Activity act, @NonNull GlobalChatApi.Message m, @NonNull Runnable onReply) {
         String numId = FriendLinks.numericId(m.senderCode);
         String[] items = new String[]{
                 "Reply to " + m.senderName,
                 numId.isEmpty() ? "Add Friend" : "Add Friend (ID " + numId + ")",
                 numId.isEmpty() ? "Copy Name" : "Copy Friend ID (" + numId + ")",
-                "Copy Message"
+                m.mediaUrl != null && m.body.isEmpty() ? "Copy GIF Link" : "Copy Message"
         };
         new AlertDialog.Builder(act)
                 .setTitle(m.senderName + (m.isPlus() ? "  [PLUS]" : m.isOwnerSender() ? "  [OWNER]" : m.isPro ? "  [PRO]" : ""))
@@ -472,7 +586,8 @@ public final class GlobalChatDialog {
                         String val = numId.isEmpty() ? m.senderName : numId;
                         copyText(act, "CS Friend ID", val);
                     } else if (which == 3) {
-                        copyText(act, "Message", m.body);
+                        copyText(act, m.mediaUrl != null && m.body.isEmpty() ? "GIF URL" : "Message",
+                                m.mediaUrl != null && m.body.isEmpty() ? m.mediaUrl : m.body);
                     }
                 })
                 .show();

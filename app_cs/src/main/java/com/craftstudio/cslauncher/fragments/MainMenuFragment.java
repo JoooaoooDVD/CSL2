@@ -58,7 +58,9 @@ public class MainMenuFragment extends Fragment {
 
     private final ActivityResultLauncher<Object> mModInstallerLauncher =
             registerForActivityResult(new OpenDocumentWithExtension("jar"), (data)->{
-                if(data != null) Tools.launchModInstaller(requireContext(), data);
+                if(data != null && getActivity() != null) {
+                    com.craftstudio.cslauncher.awt.ExecuteJarDialog.show(requireActivity(), data);
+                }
             });
 
     private final FragmentManager.OnBackStackChangedListener mBackStackListener = () -> {

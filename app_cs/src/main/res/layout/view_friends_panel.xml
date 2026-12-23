@@ -181,6 +181,21 @@
             android:padding="11dp"
             android:src="@drawable/ic_pe_image" />
 
+        <TextView
+            android:id="@+id/fp_gif"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/vl_field_height"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_vl_btn_ghost"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="GIF"
+            android:textColor="@color/vl_text"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <EditText
             android:id="@+id/fp_input"
             android:layout_width="0dp"

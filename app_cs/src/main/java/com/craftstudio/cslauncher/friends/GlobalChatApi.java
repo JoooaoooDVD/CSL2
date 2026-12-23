@@ -45,6 +45,7 @@ public final class GlobalChatApi {
         public String senderName = "";
         public String body = "";
         @Nullable public String mediaUrl;
+        public String mediaKind = "";
         @Nullable public String replySender;
         @Nullable public String replySnippet;
         public String createdAt = "";
@@ -54,6 +55,13 @@ public final class GlobalChatApi {
 
         public boolean isPlus() {
             return "plus".equalsIgnoreCase(clientEdition) || LOCAL_PLUS_IDS.contains(id);
+        }
+
+        public boolean isGif() {
+            if ("gif".equalsIgnoreCase(mediaKind)) return true;
+            if (mediaUrl == null) return false;
+            String u = mediaUrl.toLowerCase();
+            return u.contains(".gif") || u.contains("tenor.com");
         }
 
         public boolean isOwnerSender() {
@@ -95,6 +103,15 @@ public final class GlobalChatApi {
 
     @NonNull
     public static Message send(@NonNull String csToken, @NonNull String text, @Nullable Long replyToId) throws IOException {
+        return send(csToken, text, null, null, replyToId);
+    }
+
+    @NonNull
+    public static Message send(@NonNull String csToken,
+                               @NonNull String text,
+                               @Nullable String mediaUrl,
+                               @Nullable String mediaKind,
+                               @Nullable Long replyToId) throws IOException {
         try {
             JSONObject body = new JSONObject();
             body.put("action", "global_send");
@@ -102,12 +119,18 @@ public final class GlobalChatApi {
             body.put("body", text);
             body.put("is_pro", false);
             body.put("client_edition", CLIENT_EDITION);
+            if (mediaUrl != null && !mediaUrl.trim().isEmpty()) {
+                body.put("media_url", mediaUrl.trim());
+                body.put("media_kind", mediaKind != null && !mediaKind.trim().isEmpty() ? mediaKind.trim() : "gif");
+            }
             if (replyToId != null && replyToId > 0) body.put("reply_to_id", replyToId);
             JSONObject res = invoke(body);
             JSONObject msgObj = res.optJSONObject("message");
             if (msgObj == null) throw new IOException("Empty response from Global Chat");
             Message m = parse(msgObj);
             if (m.clientEdition.isEmpty()) m.clientEdition = CLIENT_EDITION;
+            if (m.mediaUrl == null && mediaUrl != null && !mediaUrl.trim().isEmpty()) m.mediaUrl = mediaUrl.trim();
+            if (m.mediaKind.isEmpty() && mediaKind != null) m.mediaKind = mediaKind.trim();
             if (m.id > 0) LOCAL_PLUS_IDS.add(m.id);
             return m;
         } catch (IOException e) {
@@ -126,6 +149,9 @@ public final class GlobalChatApi {
         m.senderName = o.optString("sender_name", m.senderUsername.isEmpty() ? "Player" : m.senderUsername);
         m.body = o.optString("body", "");
         m.mediaUrl = o.isNull("media_url") ? null : o.optString("media_url", null);
+        if (m.mediaUrl != null && m.mediaUrl.trim().isEmpty()) m.mediaUrl = null;
+        m.mediaKind = o.optString("media_kind", "");
+        if (m.mediaKind.isEmpty()) m.mediaKind = o.optString("media_type", "");
         m.replySender = o.isNull("reply_sender") ? null : o.optString("reply_sender", null);
         m.replySnippet = o.isNull("reply_snippet") ? null : o.optString("reply_snippet", null);
         m.createdAt = o.optString("created_at", "");

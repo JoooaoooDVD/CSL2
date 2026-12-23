@@ -1,20 +1,21 @@
 package com.craftstudio.cslauncher.tutorial;
 
-import android.app.Dialog;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -23,6 +24,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.PreferenceManager;
 
@@ -31,22 +33,26 @@ import com.craftstudio.cslauncher.LauncherActivity;
 import com.craftstudio.cslauncher.NewJREUtil;
 import com.craftstudio.cslauncher.R;
 import com.craftstudio.cslauncher.Tools;
+import com.craftstudio.cslauncher.authenticator.accounts.Account;
 import com.craftstudio.cslauncher.authenticator.accounts.Accounts;
 import com.craftstudio.cslauncher.fragments.ElyByLoginFragment;
 import com.craftstudio.cslauncher.fragments.LocalLoginFragment;
 import com.craftstudio.cslauncher.fragments.MicrosoftLoginFragment;
 import com.craftstudio.cslauncher.multirt.MultiRTUtils;
 import com.craftstudio.cslauncher.utils.CSAnimationEngine;
+import com.craftstudio.cslauncher.utils.LauncherBackground;
 import com.craftstudio.cslauncher.utils.motion.Motion;
 import com.kdt.mcgui.CreateInstanceDialog;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * First-launch 3-step animated onboarding wizard:
+ * Full-screen first-launch 3-step onboarding wizard styled in CS Launcher Plus's neutral
+ * obsidian/charcoal &amp; frosted-glass design language with real icons and staggered animations:
  * <ol>
- *   <li>Select & download required Java runtimes (Java 8 status, Java 17 / 21 / 25 multi-select)</li>
+ *   <li>Select &amp; download required Java runtimes (Java 8 status, Java 17 / 21 / 25 multi-select)</li>
  *   <li>Sign in (Microsoft, Local / Offline, or Ely.by — or Skip)</li>
  *   <li>Create first Minecraft profile (opens {@link CreateInstanceDialog} — or Skip/Finish)</li>
  * </ol>
@@ -59,7 +65,23 @@ public final class OnboardingWizard {
     public static final int STEP_LOGIN = 1;
     public static final int STEP_PROFILE = 2;
 
-    @Nullable private static Dialog sDialog;
+    // CS Launcher Plus neutral obsidian / charcoal palette (matches colors_virtual_lan.xml)
+    private static final int COL_BG_SOLID      = 0xFF0A0A0D;
+    private static final int COL_SURFACE       = 0xEE111115;
+    private static final int COL_SURFACE_ROW   = 0xFF1A1A20;
+    private static final int COL_SURFACE_ICON  = 0xFF23232A;
+    private static final int COL_STROKE        = 0xFF2E2E35;
+    private static final int COL_STROKE_HI     = 0xFF52525C;
+    private static final int COL_TEXT          = 0xFFF3F5F9;
+    private static final int COL_TEXT_DIM      = 0xFF9CA3AF;
+    private static final int COL_TEXT_FAINT    = 0xFF676D78;
+    private static final int COL_PLATINUM      = 0xFFE6E8EE;
+    private static final int COL_PLATINUM_TEXT = 0xFF0E0E11;
+    private static final int COL_OK            = 0xFF34D399;
+    private static final int COL_ERR           = 0xFFF87171;
+
+    @Nullable private static WeakReference<FrameLayout> sOverlayRef;
+    @Nullable private static WeakReference<ViewGroup> sParentRef;
     private static final Handler sMain = new Handler(Looper.getMainLooper());
 
     private OnboardingWizard() {}
@@ -69,7 +91,8 @@ public final class OnboardingWizard {
     }
 
     public static boolean isShowing() {
-        return sDialog != null && sDialog.isShowing();
+        FrameLayout ov = sOverlayRef == null ? null : sOverlayRef.get();
+        return ov != null && ov.getParent() != null;
     }
 
     public static void markDone(@NonNull Context ctx) {
@@ -86,7 +109,7 @@ public final class OnboardingWizard {
         showStep(activity, Math.max(STEP_RUNTIMES, Math.min(STEP_PROFILE, step)));
     }
 
-    /** Called from LauncherActivity.onResume() to resume after Microsoft/Local/Ely.by login fragment closes. */
+    /** Called from LauncherActivity.onResume() to advance after a login fragment finishes. */
     public static void resumeIfPending(@NonNull LauncherActivity activity) {
         if (!isPending(activity) || activity.isFinishing() || activity.isDestroyed()) return;
         if (isShowing()) return;
@@ -101,156 +124,323 @@ public final class OnboardingWizard {
         PreferenceManager.getDefaultSharedPreferences(ctx).edit().putInt(PREF_STEP, step).apply();
     }
 
-    private static int dp(Context ctx, int v) {
+    private static int dp(Context ctx, float v) {
         return Math.round(v * ctx.getResources().getDisplayMetrics().density);
     }
 
-    private static GradientDrawable rounded(Context ctx, int color, float radiusDp, int strokeColor) {
+    private static Typeface boldFont(Context ctx) {
+        try {
+            Typeface tf = ResourcesCompat.getFont(ctx, R.font.noto_sans_bold);
+            if (tf != null) return tf;
+        } catch (Throwable ignored) {}
+        return Typeface.DEFAULT_BOLD;
+    }
+
+    private static GradientDrawable box(Context ctx, int fill, float radiusDp, int strokeColor) {
         GradientDrawable gd = new GradientDrawable();
-        gd.setColor(color);
-        gd.setCornerRadius(dp(ctx, Math.round(radiusDp)));
+        gd.setColor(fill);
+        gd.setCornerRadius(dp(ctx, radiusDp));
         if (strokeColor != 0) gd.setStroke(Math.max(1, dp(ctx, 1)), strokeColor);
         return gd;
     }
 
+    private static GradientDrawable glassOrSurface(Context ctx, int solidFill, float radiusDp, int strokeColor) {
+        if (LauncherBackground.isGlassActive(ctx)) {
+            return LauncherBackground.makeGlassDrawable(ctx, radiusDp, strokeColor != 0);
+        }
+        return box(ctx, solidFill, radiusDp, strokeColor);
+    }
+
     private static void dismissCurrent() {
-        if (sDialog != null) {
-            try { if (sDialog.isShowing()) sDialog.dismiss(); } catch (Throwable ignored) {}
-            sDialog = null;
+        final FrameLayout ov = sOverlayRef == null ? null : sOverlayRef.get();
+        final ViewGroup parent = sParentRef == null ? null : sParentRef.get();
+        sOverlayRef = null;
+        sParentRef = null;
+        if (ov == null) return;
+        if (parent != null) {
+            ov.animate().cancel();
+            ov.animate().alpha(0f).setDuration(180L).setListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    try { parent.removeView(ov); } catch (Throwable ignored) {}
+                }
+            }).start();
+        }
+    }
+
+    private static void dismissImmediate() {
+        FrameLayout ov = sOverlayRef == null ? null : sOverlayRef.get();
+        ViewGroup parent = sParentRef == null ? null : sParentRef.get();
+        sOverlayRef = null;
+        sParentRef = null;
+        if (ov != null && parent != null) {
+            ov.animate().cancel();
+            try { parent.removeView(ov); } catch (Throwable ignored) {}
         }
     }
 
     public static void showStep(@NonNull LauncherActivity activity, int step) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
-        dismissCurrent();
+        ViewGroup contentRoot = activity.findViewById(android.R.id.content);
+        if (contentRoot == null) return;
+
+        final boolean switching = isShowing();
+        FrameLayout overlay = switching && sOverlayRef != null ? sOverlayRef.get() : null;
         setStep(activity, step);
 
-        Dialog dialog = new Dialog(activity);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(false);
+        if (overlay == null) {
+            dismissImmediate();
+            overlay = new FrameLayout(activity);
+            overlay.setClickable(true);
+            overlay.setFocusable(true);
+            if (LauncherBackground.isGlassActive(activity)) {
+                overlay.setBackgroundColor(0xB809090C);
+            } else {
+                overlay.setBackgroundResource(R.drawable.bg_home_backdrop);
+            }
+            contentRoot.addView(overlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            overlay.setAlpha(0f);
+            overlay.animate().alpha(1f).setDuration(240L).start();
+            sOverlayRef = new WeakReference<>(overlay);
+            sParentRef = new WeakReference<>(contentRoot);
+        } else {
+            overlay.removeAllViews();
+        }
 
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(rounded(activity, 0xF2121622, 22, 0x2BFFFFFF));
-        int pad = dp(activity, 20);
-        card.setPadding(pad, pad, pad, dp(activity, 16));
+        // Subtle atmospheric neutral radial sheen for depth
+        GradientDrawable glow = new GradientDrawable();
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setGradientRadius(dp(activity, 520));
+        glow.setColors(new int[]{0x18FFFFFF, 0x00000000});
+        View sheen = new View(activity);
+        sheen.setBackground(glow);
+        overlay.addView(sheen, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Step indicator dots
-        LinearLayout dots = new LinearLayout(activity);
-        dots.setOrientation(LinearLayout.HORIZONTAL);
-        dots.setGravity(Gravity.CENTER_VERTICAL);
+        // Full-screen structured wrapper (clean top bar + centered scrollable body + bottom action bar)
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        int hPad = dp(activity, 28);
+        int vPad = dp(activity, 18);
+        page.setPadding(hPad, vPad, hPad, vPad);
+        overlay.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // ── Top Bar: Brand Logo + Step Progress Pills ────────────────────
+        LinearLayout topBar = new LinearLayout(activity);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView logo = new ImageView(activity);
+        logo.setImageResource(R.drawable.ic_cs_full);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 34));
+        logoLp.setMarginEnd(dp(activity, 10));
+        topBar.addView(logo, logoLp);
+
+        LinearLayout brandCol = new LinearLayout(activity);
+        brandCol.setOrientation(LinearLayout.VERTICAL);
+        TextView brand = new TextView(activity);
+        brand.setText("CS LAUNCHER PLUS");
+        brand.setTextColor(COL_TEXT);
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        brand.setLetterSpacing(0.08f);
+        brand.setTypeface(boldFont(activity));
+        TextView brandSub = new TextView(activity);
+        brandSub.setText("FIRST-TIME SETUP");
+        brandSub.setTextColor(COL_TEXT_FAINT);
+        brandSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        brandSub.setLetterSpacing(0.14f);
+        brandCol.addView(brand);
+        brandCol.addView(brandSub);
+        topBar.addView(brandCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // Step indicator dots + label
+        LinearLayout stepWrap = new LinearLayout(activity);
+        stepWrap.setOrientation(LinearLayout.HORIZONTAL);
+        stepWrap.setGravity(Gravity.CENTER_VERTICAL);
+        stepWrap.setBackground(glassOrSurface(activity, 0xFF141419, 99, COL_STROKE));
+        stepWrap.setPadding(dp(activity, 12), dp(activity, 6), dp(activity, 12), dp(activity, 6));
         for (int i = 0; i < 3; i++) {
             View dot = new View(activity);
+            boolean active = i == step;
+            boolean done = i < step;
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                    dp(activity, i == step ? 24 : 8), dp(activity, 6));
-            dlp.setMarginEnd(dp(activity, 6));
-            dot.setLayoutParams(dlp);
-            dot.setBackground(rounded(activity, i == step ? 0xFF4C8DFF : 0x44FFFFFF, 4, 0));
-            dots.addView(dot);
+                    dp(activity, active ? 22 : 7), dp(activity, 6));
+            dlp.setMarginEnd(dp(activity, 5));
+            dot.setBackground(box(activity, active ? COL_PLATINUM : (done ? COL_OK : 0x38FFFFFF), 99, 0));
+            stepWrap.addView(dot, dlp);
+            if (active) {
+                dot.setScaleX(0.4f);
+                dot.animate().scaleX(1f).setDuration(300L).setInterpolator(Motion.ENTER).start();
+            }
         }
-        TextView stepLabel = new TextView(activity);
-        stepLabel.setText("STEP " + (step + 1) + " OF 3");
-        stepLabel.setTextColor(0xFF9AA7C0);
-        stepLabel.setTextSize(10.5f);
-        stepLabel.setLetterSpacing(0.12f);
-        LinearLayout.LayoutParams sllp = new LinearLayout.LayoutParams(
+        TextView stepTxt = new TextView(activity);
+        stepTxt.setText("STEP " + (step + 1) + " / 3");
+        stepTxt.setTextColor(COL_TEXT_DIM);
+        stepTxt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        stepTxt.setLetterSpacing(0.08f);
+        stepTxt.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sllp.setMarginStart(dp(activity, 8));
-        dots.addView(stepLabel, sllp);
-        card.addView(dots);
+        stlp.setMarginStart(dp(activity, 4));
+        stepWrap.addView(stepTxt, stlp);
+        topBar.addView(stepWrap);
+        page.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // ── Centered Main Stage (fits phone landscape & portrait cleanly) ─
+        FrameLayout stageHost = new FrameLayout(activity);
+        LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        stageLp.topMargin = dp(activity, 14);
+        stageLp.bottomMargin = dp(activity, 12);
+        page.addView(stageHost, stageLp);
+
+        LinearLayout centerCard = new LinearLayout(activity);
+        centerCard.setOrientation(LinearLayout.VERTICAL);
+        centerCard.setBackground(glassOrSurface(activity, COL_SURFACE, 22, COL_STROKE));
+        int cardPadH = dp(activity, 24);
+        int cardPadV = dp(activity, 20);
+        centerCard.setPadding(cardPadH, cardPadV, cardPadH, cardPadV);
+
+        int maxW = Math.min(dp(activity, 760),
+                Math.round(activity.getResources().getDisplayMetrics().widthPixels * 0.94f));
+        FrameLayout.LayoutParams cclp = new FrameLayout.LayoutParams(
+                maxW, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER);
+        stageHost.addView(centerCard, cclp);
+
+        // Header row inside card (icon badge + title + subtitle)
+        LinearLayout headRow = new LinearLayout(activity);
+        headRow.setOrientation(LinearLayout.HORIZONTAL);
+        headRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView headIcon = new ImageView(activity);
+        int headIconRes = step == STEP_RUNTIMES ? R.drawable.ic_pe_java
+                : step == STEP_LOGIN ? R.drawable.ic_pe_person
+                : R.drawable.ic_pe_cube;
+        headIcon.setImageResource(headIconRes);
+        headIcon.setColorFilter(COL_TEXT);
+        headIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        headIcon.setPadding(dp(activity, 10), dp(activity, 10), dp(activity, 10), dp(activity, 10));
+        headIcon.setBackground(box(activity, COL_SURFACE_ICON, 14, COL_STROKE));
+        LinearLayout.LayoutParams hilp = new LinearLayout.LayoutParams(dp(activity, 46), dp(activity, 46));
+        hilp.setMarginEnd(dp(activity, 14));
+        headRow.addView(headIcon, hilp);
+
+        LinearLayout headText = new LinearLayout(activity);
+        headText.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(activity);
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(20f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = dp(activity, 10);
-        card.addView(title, tlp);
-
+        title.setTextColor(COL_TEXT);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f);
+        title.setTypeface(boldFont(activity));
         TextView subtitle = new TextView(activity);
-        subtitle.setTextColor(0xFFB4BED4);
-        subtitle.setTextSize(12.5f);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(activity, 4);
-        slp.bottomMargin = dp(activity, 14);
-        card.addView(subtitle, slp);
+        subtitle.setTextColor(COL_TEXT_DIM);
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        subtitle.setPadding(0, dp(activity, 2), 0, 0);
+        headText.addView(title);
+        headText.addView(subtitle);
+        headRow.addView(headText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        centerCard.addView(headRow);
+
+        View divider = new View(activity);
+        divider.setBackgroundColor(0x22FFFFFF);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(activity, 1)));
+        dlp.topMargin = dp(activity, 14);
+        dlp.bottomMargin = dp(activity, 12);
+        centerCard.addView(divider, dlp);
 
         ScrollView scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body);
-        card.addView(scroll, new LinearLayout.LayoutParams(
+        centerCard.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // ── Bottom Action Bar ────────────────────────────────────────────
         LinearLayout footer = new LinearLayout(activity);
         footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = dp(activity, 14);
-        card.addView(footer, flp);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
+                maxW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        footLp.gravity = Gravity.CENTER_HORIZONTAL;
 
-        Button skipBtn = makeBtn(activity, "Skip", false);
-        Button nextBtn = makeBtn(activity, "Continue", true);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40));
-        nlp.setMarginStart(dp(activity, 10));
+        TextView backBtn = makePillButton(activity, "Back", false);
+        backBtn.setVisibility(step > STEP_RUNTIMES ? View.VISIBLE : View.INVISIBLE);
+        backBtn.setOnClickListener(v -> showStep(activity, Math.max(STEP_RUNTIMES, step - 1)));
+        footer.addView(backBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 44)));
+
+        View footSpacer = new View(activity);
+        footer.addView(footSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        TextView skipBtn = makePillButton(activity, "Skip", false);
+        TextView nextBtn = makePillButton(activity, "Continue", true);
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 44));
+        nextLp.setMarginStart(dp(activity, 10));
         footer.addView(skipBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 40)));
-        footer.addView(nextBtn, nlp);
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 44)));
+        footer.addView(nextBtn, nextLp);
+        page.addView(footer, footLp);
 
         if (step == STEP_RUNTIMES) {
             title.setText(R.string.onboard_rt_title);
             subtitle.setText(R.string.onboard_rt_subtitle);
-            buildRuntimeStep(activity, body, skipBtn, nextBtn);
+            buildRuntimeStep(activity, body, skipBtn, nextBtn, backBtn);
         } else if (step == STEP_LOGIN) {
             title.setText(R.string.onboard_login_title);
             subtitle.setText(R.string.onboard_login_subtitle);
-            buildLoginStep(activity, dialog, body, skipBtn, nextBtn);
+            buildLoginStep(activity, body, skipBtn, nextBtn);
         } else {
             title.setText(R.string.onboard_profile_title);
             subtitle.setText(R.string.onboard_profile_subtitle);
-            buildProfileStep(activity, dialog, body, skipBtn, nextBtn);
+            buildProfileStep(activity, body, skipBtn, nextBtn);
         }
 
-        dialog.setContentView(card);
-        Window w = dialog.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int maxW = Math.min(dp(activity, 540), (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.9f));
-            int maxH = Math.min(dp(activity, 420), (int) (activity.getResources().getDisplayMetrics().heightPixels * 0.9f));
-            w.setLayout(maxW, maxH);
-            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            w.setDimAmount(0.68f);
+        // Rich entrance animations
+        Motion.popIn(logo, 0L, 0.72f);
+        Motion.popIn(headIcon, 40L, 0.78f);
+        if (switching) {
+            centerCard.setAlpha(0f);
+            centerCard.setTranslationX(dp(activity, 36));
+            centerCard.animate().alpha(1f).translationX(0f)
+                    .setDuration(280L).setInterpolator(Motion.ENTER).start();
+        } else {
+            Motion.riseIn(centerCard, 40L, 22f, 340L);
         }
-        sDialog = dialog;
-        dialog.show();
-        Motion.riseIn(card, 0L, 18f, 320L);
+        Motion.cascadeChildren(body, 90L, 55L, 16f);
+        Motion.riseIn(footer, 140L, 14f, 280L);
     }
 
-    private static Button makeBtn(Context ctx, String label, boolean primary) {
-        Button b = new Button(ctx);
-        b.setAllCaps(false);
+    private static TextView makePillButton(Context ctx, String label, boolean primary) {
+        TextView b = new TextView(ctx);
         b.setText(label);
-        b.setTextSize(13f);
-        b.setTextColor(primary ? Color.WHITE : 0xFFC5CEE0);
-        b.setPadding(dp(ctx, 18), 0, dp(ctx, 18), 0);
-        b.setBackground(rounded(ctx, primary ? 0xFF3E7BFA : 0x1AFFFFFF, 12, primary ? 0 : 0x26FFFFFF));
+        b.setGravity(Gravity.CENTER);
+        b.setSingleLine(true);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        b.setTypeface(boldFont(ctx));
+        b.setTextColor(primary ? COL_PLATINUM_TEXT : COL_TEXT);
+        b.setPadding(dp(ctx, 22), 0, dp(ctx, 22), 0);
+        b.setBackground(primary
+                ? box(ctx, COL_PLATINUM, 13, 0xFFFFFFFF)
+                : glassOrSurface(ctx, COL_SURFACE_ROW, 13, COL_STROKE));
         CSAnimationEngine.attachPressFeedback(b);
         return b;
     }
 
     private static void buildRuntimeStep(@NonNull LauncherActivity activity,
                                          @NonNull LinearLayout body,
-                                         @NonNull Button skipBtn,
-                                         @NonNull Button nextBtn) {
-        // Show Java 8 bundled row
+                                         @NonNull TextView skipBtn,
+                                         @NonNull TextView nextBtn,
+                                         @NonNull TextView backBtn) {
+        // Java 8 bundled row
         boolean j8 = MultiRTUtils.getExactJreName(8) != null;
-        body.addView(makeRuntimeInfoRow(activity, "Java 8 (Legacy 1.8 – 1.16)",
-                j8 ? "Installed (Bundled)" : "Downloads automatically on launch"));
+        body.addView(makeRuntimeInfoRow(activity, "Java 8  ·  Legacy 1.8 – 1.16",
+                j8 ? "Installed (Bundled)" : "Downloads automatically on launch", j8));
 
         final NewJREUtil.ExternalRuntime[] choices = new NewJREUtil.ExternalRuntime[]{
                 NewJREUtil.ExternalRuntime.JRE_17,
@@ -258,64 +448,122 @@ public final class OnboardingWizard {
                 NewJREUtil.ExternalRuntime.JRE_25
         };
         final String[] descs = new String[]{
-                "Minecraft 1.17 – 1.20.4",
-                "Recommended • Minecraft 1.20.5 – 1.21.11",
-                "Newest • Minecraft 26.x+"
+                "Minecraft 1.17 – 1.20.4  ·  Classic modded & Fabric",
+                "Recommended  ·  Minecraft 1.20.5 – 1.21.11",
+                "Newest  ·  Minecraft 26.x+"
         };
         final List<CheckBox> boxes = new ArrayList<>();
         final List<TextView> statuses = new ArrayList<>();
+        final List<LinearLayout> rows = new ArrayList<>();
 
         for (int i = 0; i < choices.length; i++) {
-            NewJREUtil.ExternalRuntime rt = choices[i];
-            boolean installed = MultiRTUtils.getExactJreName(rt.majorVersion) != null;
+            final NewJREUtil.ExternalRuntime rt = choices[i];
+            final boolean installed = MultiRTUtils.getExactJreName(rt.majorVersion) != null;
+            final boolean preselect = !installed && rt == NewJREUtil.ExternalRuntime.JRE_21;
+
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setBackground(rounded(activity, 0x18FFFFFF, 12, 0x20FFFFFF));
-            row.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 14), dp(activity, 10));
+            row.setPadding(dp(activity, 14), dp(activity, 12), dp(activity, 16), dp(activity, 12));
+            row.setBackground(glassOrSurface(activity, preselect ? 0xFF23232B : COL_SURFACE_ROW, 14,
+                    preselect ? COL_PLATINUM : COL_STROKE));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.topMargin = dp(activity, 8);
+            rlp.topMargin = dp(activity, 10);
 
-            CheckBox cb = new CheckBox(activity);
-            cb.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFF4C8DFF));
-            cb.setChecked(!installed && rt == NewJREUtil.ExternalRuntime.JRE_21);
-            cb.setEnabled(!installed);
-            row.addView(cb);
+            ImageView icon = new ImageView(activity);
+            icon.setImageResource(R.drawable.ic_pe_java);
+            icon.setColorFilter(installed ? COL_OK : COL_TEXT);
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            icon.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
+            icon.setBackground(box(activity, COL_SURFACE_ICON, 11, COL_STROKE));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40));
+            ilp.setMarginEnd(dp(activity, 12));
+            row.addView(icon, ilp);
 
             LinearLayout txt = new LinearLayout(activity);
             txt.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout titleRow = new LinearLayout(activity);
+            titleRow.setOrientation(LinearLayout.HORIZONTAL);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
             TextView name = new TextView(activity);
             name.setText("Java " + rt.majorVersion);
-            name.setTextColor(Color.WHITE);
-            name.setTextSize(14f);
-            name.setTypeface(null, android.graphics.Typeface.BOLD);
+            name.setTextColor(COL_TEXT);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            name.setTypeface(boldFont(activity));
+            titleRow.addView(name);
+            if (rt == NewJREUtil.ExternalRuntime.JRE_21) {
+                TextView rec = new TextView(activity);
+                rec.setText("RECOMMENDED");
+                rec.setTextColor(COL_PLATINUM_TEXT);
+                rec.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+                rec.setTypeface(boldFont(activity));
+                rec.setLetterSpacing(0.06f);
+                rec.setBackground(box(activity, COL_PLATINUM, 6, 0));
+                rec.setPadding(dp(activity, 6), dp(activity, 2), dp(activity, 6), dp(activity, 2));
+                LinearLayout.LayoutParams reclp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                reclp.setMarginStart(dp(activity, 8));
+                titleRow.addView(rec, reclp);
+            }
             TextView desc = new TextView(activity);
             desc.setText(descs[i]);
-            desc.setTextColor(0xFF9AA7C0);
-            desc.setTextSize(11.5f);
-            txt.addView(name);
+            desc.setTextColor(COL_TEXT_DIM);
+            desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            txt.addView(titleRow);
             txt.addView(desc);
             row.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView st = new TextView(activity);
-            st.setText(installed ? "Installed" : "Not installed");
-            st.setTextColor(installed ? 0xFF5CE08A : 0xFF9AA7C0);
-            st.setTextSize(11f);
-            row.addView(st);
+            st.setText(installed ? "Installed" : "Select");
+            st.setTextColor(installed ? COL_OK : COL_TEXT_FAINT);
+            st.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            st.setTypeface(Typeface.DEFAULT_BOLD);
+            LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            stlp.setMarginEnd(dp(activity, 8));
+            row.addView(st, stlp);
 
-            row.setOnClickListener(v -> { if (cb.isEnabled()) cb.setChecked(!cb.isChecked()); });
+            CheckBox cb = new CheckBox(activity);
+            cb.setButtonTintList(ColorStateList.valueOf(installed ? COL_OK : COL_PLATINUM));
+            cb.setChecked(installed || preselect);
+            cb.setEnabled(!installed);
+            cb.setOnCheckedChangeListener((btn, checked) -> {
+                if (installed) return;
+                row.setBackground(glassOrSurface(activity,
+                        checked ? 0xFF23232B : COL_SURFACE_ROW, 14,
+                        checked ? COL_PLATINUM : COL_STROKE));
+                st.setText(checked ? "Selected" : "Select");
+                st.setTextColor(checked ? COL_PLATINUM : COL_TEXT_FAINT);
+            });
+            row.addView(cb);
+
+            if (!installed && preselect) {
+                st.setText("Selected");
+                st.setTextColor(COL_PLATINUM);
+            }
+
+            CSAnimationEngine.attachPressFeedback(row);
+            row.setOnClickListener(v -> {
+                if (cb.isEnabled()) {
+                    Motion.bounce(v);
+                    cb.setChecked(!cb.isChecked());
+                }
+            });
+
             body.addView(row, rlp);
             boxes.add(cb);
             statuses.add(st);
+            rows.add(row);
         }
 
         ProgressBar progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
+        progress.setIndeterminateTintList(ColorStateList.valueOf(COL_PLATINUM));
         progress.setVisibility(View.GONE);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 6));
-        plp.topMargin = dp(activity, 12);
+        plp.topMargin = dp(activity, 14);
         body.addView(progress, plp);
 
         nextBtn.setText("Download & Continue");
@@ -331,6 +579,8 @@ public final class OnboardingWizard {
             }
             nextBtn.setEnabled(false);
             skipBtn.setEnabled(false);
+            backBtn.setEnabled(false);
+            nextBtn.setAlpha(0.6f);
             nextBtn.setText("Downloading…");
             progress.setVisibility(View.VISIBLE);
             for (CheckBox b : boxes) b.setEnabled(false);
@@ -340,7 +590,7 @@ public final class OnboardingWizard {
                     NewJREUtil.ExternalRuntime rt = choices[idx];
                     sMain.post(() -> {
                         statuses.get(idx).setText("Downloading…");
-                        statuses.get(idx).setTextColor(0xFF69A8FF);
+                        statuses.get(idx).setTextColor(COL_PLATINUM);
                     });
                     boolean ok;
                     try {
@@ -352,7 +602,9 @@ public final class OnboardingWizard {
                     final boolean success = ok;
                     sMain.post(() -> {
                         statuses.get(idx).setText(success ? "Installed" : "Failed");
-                        statuses.get(idx).setTextColor(success ? 0xFF5CE08A : 0xFFFF6B6B);
+                        statuses.get(idx).setTextColor(success ? COL_OK : COL_ERR);
+                        rows.get(idx).setBackground(glassOrSurface(activity,
+                                COL_SURFACE_ROW, 14, success ? COL_OK : COL_ERR));
                     });
                 }
                 sMain.post(() -> {
@@ -365,53 +617,89 @@ public final class OnboardingWizard {
         });
     }
 
-    private static View makeRuntimeInfoRow(Context ctx, String name, String status) {
+    private static View makeRuntimeInfoRow(Context ctx, String name, String status, boolean ok) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(rounded(ctx, 0x12FFFFFF, 12, 0x18FFFFFF));
-        row.setPadding(dp(ctx, 14), dp(ctx, 10), dp(ctx, 14), dp(ctx, 10));
+        row.setBackground(glassOrSurface(ctx, 0xFF15151B, 13, COL_STROKE));
+        row.setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11));
+
+        ImageView ic = new ImageView(ctx);
+        ic.setImageResource(ok ? R.drawable.ic_pe_check : R.drawable.ic_pe_java);
+        ic.setColorFilter(ok ? COL_OK : COL_TEXT_DIM);
+        LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(dp(ctx, 18), dp(ctx, 18));
+        iclp.setMarginEnd(dp(ctx, 10));
+        row.addView(ic, iclp);
+
         TextView t = new TextView(ctx);
         t.setText(name);
-        t.setTextColor(0xFFD5DDF0);
-        t.setTextSize(13f);
+        t.setTextColor(COL_TEXT);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         TextView s = new TextView(ctx);
         s.setText(status);
-        s.setTextColor(0xFF5CE08A);
-        s.setTextSize(11f);
+        s.setTextColor(ok ? COL_OK : COL_TEXT_DIM);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         row.addView(s);
         return row;
     }
 
     private static void buildLoginStep(@NonNull LauncherActivity activity,
-                                       @NonNull Dialog dialog,
                                        @NonNull LinearLayout body,
-                                       @NonNull Button skipBtn,
-                                       @NonNull Button nextBtn) {
-        boolean signedIn = Accounts.getCurrent() != null;
-        if (signedIn) {
+                                       @NonNull TextView skipBtn,
+                                       @NonNull TextView nextBtn) {
+        Account curAcc = Accounts.getCurrent();
+        if (curAcc != null) {
+            LinearLayout banner = new LinearLayout(activity);
+            banner.setOrientation(LinearLayout.HORIZONTAL);
+            banner.setGravity(Gravity.CENTER_VERTICAL);
+            banner.setBackground(box(activity, 0x1F34D399, 13, 0x5534D399));
+            banner.setPadding(dp(activity, 14), dp(activity, 11), dp(activity, 14), dp(activity, 11));
+            ImageView chk = new ImageView(activity);
+            chk.setImageResource(R.drawable.ic_pe_check);
+            chk.setColorFilter(COL_OK);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(activity, 18), dp(activity, 18));
+            clp.setMarginEnd(dp(activity, 10));
+            banner.addView(chk, clp);
             TextView cur = new TextView(activity);
-            cur.setText("Signed in as " + Accounts.getCurrent().username);
-            cur.setTextColor(0xFF5CE08A);
-            cur.setTextSize(13f);
-            cur.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
-            cur.setBackground(rounded(activity, 0x1F5CE08A, 12, 0x445CE08A));
-            body.addView(cur);
+            cur.setText("Signed in as " + curAcc.username);
+            cur.setTextColor(COL_OK);
+            cur.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            cur.setTypeface(boldFont(activity));
+            banner.addView(cur);
+            body.addView(banner);
         }
-        body.addView(makeActionCard(activity, "Microsoft Account",
-                "Play online servers, Realms & official skins", 0xFF3E7BFA, () -> {
-                    dismissCurrent();
+
+        // Real authentic icons — keep Microsoft & Ely.by un-tinted!
+        body.addView(makeIconActionCard(activity,
+                R.drawable.ic_auth_ms, false,
+                "Microsoft Account",
+                "Play official online servers, Realms & cloud skins",
+                "ONLINE",
+                () -> {
+                    dismissImmediate();
                     openFragment(activity, MicrosoftLoginFragment.class, MicrosoftLoginFragment.TAG);
                 }));
-        body.addView(makeActionCard(activity, "Local / Offline Account",
-                "Quick username sign-in with launcher skins & capes", 0xFF2CC295, () -> {
-                    dismissCurrent();
+
+        body.addView(makeIconActionCard(activity,
+                R.drawable.ic_pe_person, true,
+                "Local / Offline Account",
+                "Instant username sign-in with CS Launcher skins & capes",
+                "INSTANT",
+                () -> {
+                    dismissImmediate();
                     openFragment(activity, LocalLoginFragment.class, LocalLoginFragment.TAG);
                 }));
-        body.addView(makeActionCard(activity, "Ely.by Account",
-                "Sign in using your Ely.by account", 0xFF8B6BFF, () -> {
-                    dismissCurrent();
+
+        body.addView(makeIconActionCard(activity,
+                R.drawable.ic_auth_elyby, false,
+                "Ely.by Account",
+                "Free community account with skins & authlib support",
+                "FREE",
+                () -> {
+                    dismissImmediate();
                     openFragment(activity, ElyByLoginFragment.class, ElyByLoginFragment.TAG);
                 }));
 
@@ -421,12 +709,15 @@ public final class OnboardingWizard {
     }
 
     private static void buildProfileStep(@NonNull LauncherActivity activity,
-                                         @NonNull Dialog dialog,
                                          @NonNull LinearLayout body,
-                                         @NonNull Button skipBtn,
-                                         @NonNull Button nextBtn) {
-        body.addView(makeActionCard(activity, "Create Minecraft Profile",
-                "Pick any version (1.8.9 – 26.x), loader (Fabric, Forge, Vanilla) & name", 0xFF3E7BFA, () -> {
+                                         @NonNull TextView skipBtn,
+                                         @NonNull TextView nextBtn) {
+        body.addView(makeIconActionCard(activity,
+                R.drawable.ic_pe_cube, true,
+                "Create Minecraft Profile",
+                "Pick any version (1.8.9 – 26.x), loader (Vanilla, Fabric, Forge, NeoForge, Quilt) & icon",
+                "RECOMMENDED",
+                () -> {
                     markDone(activity);
                     dismissCurrent();
                     try {
@@ -435,6 +726,27 @@ public final class OnboardingWizard {
                         Toast.makeText(activity, "Open the profile picker on Home to create a profile", Toast.LENGTH_SHORT).show();
                     }
                 }));
+
+        LinearLayout tip = new LinearLayout(activity);
+        tip.setOrientation(LinearLayout.VERTICAL);
+        tip.setBackground(glassOrSurface(activity, 0xFF15151B, 13, COL_STROKE));
+        tip.setPadding(dp(activity, 16), dp(activity, 13), dp(activity, 16), dp(activity, 13));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(activity, 12);
+        TextView th = new TextView(activity);
+        th.setText("Ready to play!");
+        th.setTextColor(COL_TEXT);
+        th.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        th.setTypeface(boldFont(activity));
+        TextView tb = new TextView(activity);
+        tb.setText("You can always manage Java runtimes, accounts, controls, and themes anytime from Settings.");
+        tb.setTextColor(COL_TEXT_DIM);
+        tb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tb.setPadding(0, dp(activity, 3), 0, 0);
+        tip.addView(th);
+        tip.addView(tb);
+        body.addView(tip, tlp);
 
         skipBtn.setText("Skip");
         skipBtn.setOnClickListener(v -> {
@@ -448,29 +760,75 @@ public final class OnboardingWizard {
         });
     }
 
-    private static View makeActionCard(Context ctx, String title, String desc, int accent, Runnable onClick) {
+    private static View makeIconActionCard(Context ctx, int iconRes, boolean tintWhite,
+                                           String title, String desc, String pillTag,
+                                           Runnable onClick) {
         LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setBackground(rounded(ctx, 0x1AFFFFFF, 14, 0x26FFFFFF));
-        row.setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 12));
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(glassOrSurface(ctx, COL_SURFACE_ROW, 16, COL_STROKE));
+        row.setPadding(dp(ctx, 16), dp(ctx, 14), dp(ctx, 16), dp(ctx, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(ctx, 9);
+        lp.topMargin = dp(ctx, 10);
         row.setLayoutParams(lp);
 
+        ImageView ic = new ImageView(ctx);
+        ic.setImageResource(iconRes);
+        if (tintWhite) ic.setColorFilter(COL_TEXT);
+        ic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ic.setPadding(dp(ctx, 10), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10));
+        ic.setBackground(box(ctx, COL_SURFACE_ICON, 13, COL_STROKE_HI));
+        LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(dp(ctx, 48), dp(ctx, 48));
+        iclp.setMarginEnd(dp(ctx, 14));
+        row.addView(ic, iclp);
+
+        LinearLayout txt = new LinearLayout(ctx);
+        txt.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout titleRow = new LinearLayout(ctx);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(ctx);
         t.setText(title);
-        t.setTextColor(accent);
-        t.setTextSize(14.5f);
-        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setTextColor(COL_TEXT);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        t.setTypeface(boldFont(ctx));
+        titleRow.addView(t);
+        if (pillTag != null && !pillTag.isEmpty()) {
+            TextView tag = new TextView(ctx);
+            tag.setText(pillTag);
+            tag.setTextColor(COL_TEXT_DIM);
+            tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+            tag.setTypeface(boldFont(ctx));
+            tag.setLetterSpacing(0.06f);
+            tag.setBackground(box(ctx, 0xFF26262F, 6, COL_STROKE));
+            tag.setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 6), dp(ctx, 2));
+            LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tagLp.setMarginStart(dp(ctx, 8));
+            titleRow.addView(tag, tagLp);
+        }
         TextView d = new TextView(ctx);
         d.setText(desc);
-        d.setTextColor(0xFFB4BED4);
-        d.setTextSize(12f);
-        row.addView(t);
-        row.addView(d);
+        d.setTextColor(COL_TEXT_DIM);
+        d.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        d.setPadding(0, dp(ctx, 2), 0, 0);
+        txt.addView(titleRow);
+        txt.addView(d);
+        row.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView arrow = new TextView(ctx);
+        arrow.setText("›");
+        arrow.setTextColor(COL_TEXT_DIM);
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+        arrow.setPadding(dp(ctx, 10), 0, dp(ctx, 2), 0);
+        row.addView(arrow);
+
         CSAnimationEngine.attachPressFeedback(row);
-        row.setOnClickListener(v -> onClick.run());
+        row.setOnClickListener(v -> {
+            Motion.bounce(v);
+            onClick.run();
+        });
         return row;
     }
 
