@@ -27,7 +27,7 @@ import java.util.UUID;
  * as CS Launcher X and CS Launcher Pro so all three editions can call each other seamlessly.
  */
 public final class FirebaseCallDb {
-    public static final String DEFAULT_RTDB_URL = "https://craftstudio-site-2026-default-rtdb.firebaseio.com";
+    public static final String DEFAULT_RTDB_URL = com.craftstudio.cslauncher.net.CsBackend.CALLS_BASE;
     public static final long INVITE_TTL_MS = 75_000L;
 
     public static final class CallSession {

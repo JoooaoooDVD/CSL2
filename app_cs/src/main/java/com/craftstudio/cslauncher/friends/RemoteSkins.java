@@ -60,14 +60,14 @@ public final class RemoteSkins {
         public boolean slim;
     }
 
-    /** Public, cacheable texture URL for a published hash (served by the cs-skin edge function). */
+    /** Public, cacheable texture URL for a published hash (served via the Cloudflare API gateway). */
     @NonNull
     public static String textureUrl(@NonNull String hash) {
-        return "https://ygteavpkursyeyfthlxm.supabase.co/functions/v1/cs-skin/" + hash + ".png";
+        return com.craftstudio.cslauncher.net.CsBackend.SKINS_BASE + hash + ".png";
     }
 
     /** Host name of {@link #textureUrl} (authlib-injector texture domain whitelist). */
-    public static final String TEXTURE_DOMAIN = "ygteavpkursyeyfthlxm.supabase.co";
+    public static final String TEXTURE_DOMAIN = com.craftstudio.cslauncher.net.CsBackend.HOST;
 
     @Nullable private static volatile String sMySkinHash, sMyCapeHash;
 

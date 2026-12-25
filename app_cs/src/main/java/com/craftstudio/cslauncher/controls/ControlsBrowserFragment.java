@@ -70,7 +70,7 @@ import java.util.Locale;
  */
 public class ControlsBrowserFragment extends Fragment {
     public static final String TAG = "ControlsBrowserFragment";
-    private static final String BASE = "https://control.craftstudios.site/api/launcher/v1";
+    private static final String BASE = com.craftstudio.cslauncher.net.CsBackend.CONTROLS_API;
     private static final String SITE = "https://control.craftstudios.site";
     private static final String CDN_FILES = "https://control.craftstudios.site/api/v1/cdn/files";
     private static final String[] CATEGORIES = {
@@ -124,14 +124,6 @@ public class ControlsBrowserFragment extends Fragment {
         gd.setCornerRadius(dp(ctx, Math.round(rDp)));
         if (stroke != 0) gd.setStroke(Math.max(1, dp(ctx, 1)), stroke);
         return gd;
-    }
-
-    private static String effectiveApiKey() {
-        String custom = LauncherPreferences.DEFAULT_PREF != null
-                ? LauncherPreferences.DEFAULT_PREF.getString("controlsBrowserApiKey", "")
-                : "";
-        if (custom != null && !custom.trim().isEmpty()) return custom.trim();
-        return BuildConfig.CONTROLS_API_KEY != null ? BuildConfig.CONTROLS_API_KEY.trim() : "";
     }
 
     @Nullable
@@ -278,7 +270,6 @@ public class ControlsBrowserFragment extends Fragment {
     private void fetchCatalog() {
         final int reqId = ++mRequestId;
         final String cat = mActiveCategory;
-        final String key = effectiveApiKey();
         if (mLoading != null) mLoading.setVisibility(View.VISIBLE);
         if (mStatus != null) {
             mStatus.setVisibility(View.VISIBLE);
@@ -288,7 +279,6 @@ public class ControlsBrowserFragment extends Fragment {
             List<ControlPack> parsed = new ArrayList<>();
             String error = null;
             try {
-                if (key.isEmpty()) throw new IllegalStateException("API key not configured");
                 StringBuilder q = new StringBuilder("/controls?limit=40&offset=0");
                 if ("Featured".equals(cat)) {
                     q.append("&featured=1");
@@ -298,7 +288,6 @@ public class ControlsBrowserFragment extends Fragment {
                 HttpURLConnection c = (HttpURLConnection) new URL(BASE + q).openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(10000);
-                c.setRequestProperty("x-api-key", key);
                 c.setRequestProperty("Accept", "application/json");
                 int code = c.getResponseCode();
                 if (code < 200 || code >= 300) {
@@ -510,18 +499,14 @@ public class ControlsBrowserFragment extends Fragment {
                     fos.write(bytes);
                 }
 
-                // Register download counter (best effort)
+                // Register download counter (best effort, gateway injects key)
                 try {
-                    String key = effectiveApiKey();
-                    if (!key.isEmpty()) {
-                        HttpURLConnection post = (HttpURLConnection) new URL(BASE + "/controls/" + p.id + "/download").openConnection();
-                        post.setRequestMethod("POST");
-                        post.setConnectTimeout(5000);
-                        post.setReadTimeout(5000);
-                        post.setRequestProperty("x-api-key", key);
-                        post.getResponseCode();
-                        post.disconnect();
-                    }
+                    HttpURLConnection post = (HttpURLConnection) new URL(BASE + "/controls/" + p.id + "/download").openConnection();
+                    post.setRequestMethod("POST");
+                    post.setConnectTimeout(5000);
+                    post.setReadTimeout(5000);
+                    post.getResponseCode();
+                    post.disconnect();
                 } catch (Throwable ignored) {}
 
                 if (setDefault) {

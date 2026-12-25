@@ -213,7 +213,11 @@ jobs:
             echo "ERROR: found forbidden leftover reference above"
             exit 1
           fi
-          echo "OK: asset and leftover-reference checks passed"
+          if grep -rnE "eyJhbGciOi|supabase\.co|firebaseio\.com|csk_[A-Za-z0-9]{16,}|\\\$2a\\\$10\\\$" app_cs/src/main/java app_cs/src/main/res app_cs/build.gradle; then
+            echo "ERROR: hardcoded API key or backend URL leaked into client source!"
+            exit 1
+          fi
+          echo "OK: asset, leftover-reference, and secret-leak checks passed"
 
       - name: Run JVM unit tests
         run: gradle :app_cs:testFullDebugUnitTest --stacktrace

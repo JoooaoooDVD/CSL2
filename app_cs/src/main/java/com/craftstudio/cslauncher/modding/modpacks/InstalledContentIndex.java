@@ -296,8 +296,11 @@ public final class InstalledContentIndex {
             JsonObject body = new JsonObject();
             body.add("fingerprints", fingerprints);
             Map<String, String> headers = jsonHeaders();
-            headers.put("x-api-key", key);
-            String raw = ApiHandler.postRaw(headers, CURSEFORGE_API + "/fingerprints", body.toString());
+            if (!com.craftstudio.cslauncher.net.CsBackend.isGatewayKey(key)) {
+                headers.put("x-api-key", key);
+            }
+            String cfBase = com.craftstudio.cslauncher.net.CsBackend.curseforgeBase(key);
+            String raw = ApiHandler.postRaw(headers, cfBase + "/fingerprints", body.toString());
             if (raw == null) return;
             JsonObject response = JsonParser.parseString(raw).getAsJsonObject();
             JsonElement dataElement = response.get("data");

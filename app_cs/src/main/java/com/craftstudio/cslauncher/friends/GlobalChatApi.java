@@ -25,12 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * (normal free tag — only rendered as a PLUS badge in CS Launcher Plus).
  */
 public final class GlobalChatApi {
-    public static final String SUPABASE_URL = "https://ifljnenyzmwayyveskzk.supabase.co";
-    public static final String ANON_KEY =
-            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
-            "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmbGpuZW55em13YXl5dmVza3prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MDMyMDksImV4cCI6MjEwMTA3OTIwOX0." +
-            "tL1uABXXV3tt3TibLIud3aBa6F2mSx-MzZnxvI4j8wU";
-    public static final String FUNCTION_URL = SUPABASE_URL + "/functions/v1/cs-social";
+    public static final String FUNCTION_URL = com.craftstudio.cslauncher.net.CsBackend.CHAT_URL;
     public static final String CLIENT_EDITION = "plus";
 
     private static final String OWNER_CODE = "CS-PEFUEH";
@@ -169,8 +164,6 @@ public final class GlobalChatApi {
             c.setReadTimeout(15000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
-            c.setRequestProperty("apikey", ANON_KEY);
-            c.setRequestProperty("Authorization", "Bearer " + ANON_KEY);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Accept", "application/json");
             byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);

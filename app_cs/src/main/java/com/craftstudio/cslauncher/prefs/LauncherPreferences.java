@@ -296,22 +296,18 @@ public class LauncherPreferences {
     }
 
     /**
-     * Resolves the CurseForge API key to use: the one the user entered in the experimental
-     * settings if they've set one, otherwise the bundled default. Callers that can skip
-     * CurseForge entirely should check PREF_DISABLE_CURSEFORGE_API before resolving a key.
+     * Resolves the CurseForge API key to use: the user's custom override key if entered,
+     * otherwise the non-secret gateway sentinel so requests route through {@code api.craftstudios.site}
+     * where the real key stays encrypted in Cloudflare Worker Secrets.
      */
     public static String resolveCurseforgeApiKey(Context ctx) {
         if (PREF_CURSEFORGE_API_KEY_OVERRIDE != null && !PREF_CURSEFORGE_API_KEY_OVERRIDE.trim().isEmpty()) {
             return PREF_CURSEFORGE_API_KEY_OVERRIDE.trim();
         }
         String bundled = ctx.getString(R.string.curseforge_api_key);
-        if (bundled == null || bundled.trim().isEmpty() || "DUMMY".equals(bundled)) {
-            // Resource came out blank (e.g. a CI build with an empty CURSEFORGE_API_KEY env): use the launcher key
-            return BUILTIN_CURSEFORGE_API_KEY;
+        if (bundled != null && !bundled.trim().isEmpty() && !"DUMMY".equals(bundled)) {
+            return bundled.trim();
         }
-        return bundled.trim();
+        return com.craftstudio.cslauncher.net.CsBackend.CURSEFORGE_GATEWAY_KEY;
     }
-
-    /** CS Launcher's own CurseForge key, mirrored from app_cs/build.gradle as a runtime fallback */
-    private static final String BUILTIN_CURSEFORGE_API_KEY = "$2a$10$wLCvTW6//Mw.DrPvRLkRGOuDsxaOAMgaZ28tP1ZPxc29jFHFzahEy";
 }

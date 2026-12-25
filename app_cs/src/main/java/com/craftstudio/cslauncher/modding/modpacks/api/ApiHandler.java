@@ -31,8 +31,12 @@ public class ApiHandler {
 
     public ApiHandler(String url, String apiKey) {
         baseUrl = url;
-        additionalHeaders = new ArrayMap<>();
-        additionalHeaders.put("x-api-key", apiKey);
+        if (com.craftstudio.cslauncher.net.CsBackend.isGatewayKey(apiKey)) {
+            additionalHeaders = null;
+        } else {
+            additionalHeaders = new ArrayMap<>();
+            additionalHeaders.put("x-api-key", apiKey);
+        }
     }
 
     public <T> T get(String endpoint, Class<T> tClass) {

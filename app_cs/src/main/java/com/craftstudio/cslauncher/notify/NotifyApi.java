@@ -21,7 +21,7 @@ final class NotifyApi {
 
     @NonNull
     static List<JSONObject> fetch(@NonNull String table, @NonNull String query) throws Exception {
-        HttpURLConnection c = open(NotifyConfig.URL + "/rest/v1/" + table + "?" + query, "GET");
+        HttpURLConnection c = open(NotifyConfig.BASE + table + "?" + query, "GET");
         try {
             int code = c.getResponseCode();
             if (code / 100 != 2) throw new Exception("HTTP " + code);
@@ -45,7 +45,7 @@ final class NotifyApi {
             o.put("event", event);
             o.put("device_hash", deviceHash);
             o.put("version_code", versionCode);
-            HttpURLConnection c = open(NotifyConfig.URL + "/rest/v1/deliveries", "POST");
+            HttpURLConnection c = open(NotifyConfig.BASE + "deliveries", "POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Prefer", "return=minimal");
@@ -91,8 +91,6 @@ final class NotifyApi {
         c.setRequestMethod(method);
         c.setConnectTimeout(8000);
         c.setReadTimeout(10000);
-        c.setRequestProperty("apikey", NotifyConfig.ANON_KEY);
-        c.setRequestProperty("Authorization", "Bearer " + NotifyConfig.ANON_KEY);
         c.setRequestProperty("Accept", "application/json");
         return c;
     }

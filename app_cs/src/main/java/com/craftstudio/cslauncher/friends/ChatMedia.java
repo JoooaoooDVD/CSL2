@@ -49,8 +49,8 @@ import java.util.concurrent.Executors;
  */
 public final class ChatMedia {
     private static final String TAG = "ChatMedia";
-    private static final String BUCKET_UPLOAD = FriendsApi.BASE + "/storage/v1/object/cs-chat/";
-    private static final String BUCKET_PUBLIC = FriendsApi.BASE + "/storage/v1/object/public/cs-chat/";
+    private static final String BUCKET_UPLOAD = com.craftstudio.cslauncher.net.CsBackend.CHAT_MEDIA_BASE;
+    private static final String BUCKET_PUBLIC = com.craftstudio.cslauncher.net.CsBackend.CHAT_MEDIA_BASE;
     private static final int MAX_SIDE = 1280;
     private static final int MAX_BYTES = 700 * 1024;
 
@@ -114,8 +114,6 @@ public final class ChatMedia {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setFixedLengthStreamingMode(jpeg.length);
-        c.setRequestProperty("apikey", FriendsApi.ANON_KEY);
-        c.setRequestProperty("Authorization", "Bearer " + FriendsApi.ANON_KEY);
         c.setRequestProperty("Content-Type", "image/jpeg");
         c.setRequestProperty("Cache-Control", "public, max-age=31536000");
         try (OutputStream out = c.getOutputStream()) { out.write(jpeg); }
@@ -276,7 +274,6 @@ public final class ChatMedia {
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
-                c.setRequestProperty("apikey", FriendsApi.ANON_KEY);
                 try (InputStream in = new BufferedInputStream(c.getInputStream())) {
                     byte[] raw = readAll(in);
                     BitmapFactory.Options opts = new BitmapFactory.Options();

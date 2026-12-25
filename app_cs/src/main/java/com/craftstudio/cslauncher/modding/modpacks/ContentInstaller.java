@@ -378,7 +378,7 @@ public final class ContentInstaller {
     public static String[] fetchCurseforgeProject(String modId, @Nullable String key) {
         if (key == null || key.isEmpty()) return null;
         try {
-            JsonObject response = new ApiHandler("https://api.curseforge.com/v1", key).get("mods/" + modId, JsonObject.class);
+            JsonObject response = new ApiHandler(com.craftstudio.cslauncher.net.CsBackend.curseforgeBase(key), key).get("mods/" + modId, JsonObject.class);
             if (response == null || !response.has("data") || !response.get("data").isJsonObject()) return null;
             JsonObject data = response.getAsJsonObject("data");
             String icon = null;
@@ -416,7 +416,7 @@ public final class ContentInstaller {
         try {
             if (item.apiSource == Constants.SOURCE_CURSEFORGE) {
                 if (curseforgeKey == null || curseforgeKey.isEmpty()) return images;
-                JsonObject response = new ApiHandler("https://api.curseforge.com/v1", curseforgeKey)
+                JsonObject response = new ApiHandler(com.craftstudio.cslauncher.net.CsBackend.curseforgeBase(curseforgeKey), curseforgeKey)
                         .get("mods/" + item.id, JsonObject.class);
                 if (response == null || !response.has("data") || !response.get("data").isJsonObject()) return images;
                 JsonElement screenshots = response.getAsJsonObject("data").get("screenshots");

@@ -1,13 +1,11 @@
 package com.craftstudio.cslauncher.notify;
 
 /**
- * Supabase project used for announcements and notifications (read-only anon key; rows are
- * filtered by row level security so only live items are visible). Writes happen from the
- * private admin panel with the service key, never from the launcher.
+ * Announcements and notifications gateway configuration. Real backend credentials live only in
+ * Cloudflare Worker Secrets behind {@code api.craftstudios.site}.
  */
 final class NotifyConfig {
-    static final String URL = "https://vslinmrisevqdlpxjihu.supabase.co";
-    static final String ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZzbGlubXJpc2V2cWRscHhqaWh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4NTA2MDYsImV4cCI6MjEwODQyNjYwNn0.jYnZOgyuW2fl3knJBMv-WMOpRrTbWRNItBkbUej6210";
+    static final String BASE = com.craftstudio.cslauncher.net.CsBackend.NOTIFY_BASE;
     static final String CHANNEL_ID = "cs_announcements";
     static final String CHANNEL_LAN_ID = "cs_virtual_lan_players";
     /** Local events (downloads, crash Auto Fix, update notices) posted by {@link NotifyCenter}. */

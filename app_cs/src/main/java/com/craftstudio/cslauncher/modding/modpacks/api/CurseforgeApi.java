@@ -52,7 +52,7 @@ public class CurseforgeApi implements ModpackApi{
 
     private final ApiHandler mApiHandler;
     public CurseforgeApi(String apiKey) {
-        mApiHandler = new ApiHandler("https://api.curseforge.com/v1", apiKey);
+        mApiHandler = new ApiHandler(com.craftstudio.cslauncher.net.CsBackend.curseforgeBase(apiKey), apiKey);
     }
 
     @Override

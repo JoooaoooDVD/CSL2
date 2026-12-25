@@ -14,14 +14,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** Thin RPC client for the CS friends backend (Supabase PostgREST, anon role, token in the body). */
+import com.craftstudio.cslauncher.net.CsBackend;
+
+/** Thin RPC client for the CS friends backend routed through the Cloudflare API gateway. */
 public final class FriendsApi {
-    /** Project origin (REST, storage and edge functions hang off it). */
-    public static final String BASE = "https://ygteavpkursyeyfthlxm.supabase.co";
-    private static final String RPC = BASE + "/rest/v1/rpc/";
-    public static final String ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-            + "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlndGVhdnBrdXJzeWV5ZnRobHhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2ODk5NjksImV4cCI6MjEwODI2NTk2OX0."
-            + "wqCioElyk_GlIkeaiRHlls7hk-WDABhigwb1EGy8iJU";
+    /** Gateway RPC prefix (real backend URL & credentials live only in Cloudflare Worker Secrets). */
+    public static final String BASE = CsBackend.BASE;
+    private static final String RPC = CsBackend.FRIENDS_RPC;
 
     /** A backend refusal in plain English (wrong password, unknown code, ...). */
     public static final class ApiException extends IOException {
@@ -52,8 +51,6 @@ public final class FriendsApi {
             c.setReadTimeout(15000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
-            c.setRequestProperty("apikey", ANON_KEY);
-            c.setRequestProperty("Authorization", "Bearer " + ANON_KEY);
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Accept", "application/json");
             byte[] out = body.getBytes(StandardCharsets.UTF_8);

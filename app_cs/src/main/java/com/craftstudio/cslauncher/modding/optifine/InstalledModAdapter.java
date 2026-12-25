@@ -1336,12 +1336,15 @@ public class InstalledModAdapter extends RecyclerView.Adapter<InstalledModAdapte
             body.add("fingerprints", fingerprints);
 
             java.util.Map<String, String> headers = new java.util.HashMap<>();
-            headers.put("x-api-key", mCurseforgeApiKey);
+            if (!com.craftstudio.cslauncher.net.CsBackend.isGatewayKey(mCurseforgeApiKey)) {
+                headers.put("x-api-key", mCurseforgeApiKey);
+            }
             headers.put("Content-Type", "application/json");
             headers.put("Accept", "application/json");
 
+            String cfBase = com.craftstudio.cslauncher.net.CsBackend.curseforgeBase(mCurseforgeApiKey);
             String responseRaw = ApiHandler.postRaw(headers,
-                    CURSEFORGE_API + "/fingerprints", body.toString());
+                    cfBase + "/fingerprints", body.toString());
             if (responseRaw == null) return null;
 
             JsonObject response = JsonParser.parseString(responseRaw).getAsJsonObject();
@@ -1357,7 +1360,7 @@ public class InstalledModAdapter extends RecyclerView.Adapter<InstalledModAdapte
             if (!file.has("modId")) return null;
             int modId = file.get("modId").getAsInt();
 
-            JsonObject modResponse = new ApiHandler(CURSEFORGE_API, mCurseforgeApiKey)
+            JsonObject modResponse = new ApiHandler(cfBase, mCurseforgeApiKey)
                     .get("mods/" + modId, JsonObject.class);
             if (modResponse == null || !modResponse.has("data")) return null;
             JsonObject modData = modResponse.getAsJsonObject("data");

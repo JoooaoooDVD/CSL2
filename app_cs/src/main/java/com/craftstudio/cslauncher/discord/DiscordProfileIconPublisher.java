@@ -38,11 +38,7 @@ import java.util.Set;
 final class DiscordProfileIconPublisher {
     private static final String TAG = "DiscordIcon";
 
-    private static final String STORAGE_BASE = "https://ygteavpkursyeyfthlxm.supabase.co/storage/v1/object/";
-    private static final String BUCKET = "presence-icons";
-    private static final String ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-            + "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlndGVhdnBrdXJzeWV5ZnRobHhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2ODk5NjksImV4cCI6MjEwODI2NTk2OX0."
-            + "wqCioElyk_GlIkeaiRHlls7hk-WDABhigwb1EGy8iJU";
+    private static final String ICONS_BASE = com.craftstudio.cslauncher.net.CsBackend.ICONS_BASE;
     private static final int ICON_SIZE = 256;
 
     private final Context mContext;
@@ -152,7 +148,7 @@ final class DiscordProfileIconPublisher {
         if (cached != null) return cached;
         if (mFailedSha.contains(sha)) return null;
 
-        String publicUrl = STORAGE_BASE + "public/" + BUCKET + "/" + sha + ".png";
+        String publicUrl = ICONS_BASE + sha + ".png";
         boolean ok = exists(publicUrl) || upload(sha, png) || exists(publicUrl);
         if (ok) {
             mUrlBySha.put(sha, publicUrl);
@@ -181,13 +177,11 @@ final class DiscordProfileIconPublisher {
     private static boolean upload(@NonNull String sha, @NonNull byte[] png) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(STORAGE_BASE + BUCKET + "/" + sha + ".png").openConnection();
+            connection = (HttpURLConnection) new URL(ICONS_BASE + sha + ".png").openConnection();
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("apikey", ANON_KEY);
-            connection.setRequestProperty("Authorization", "Bearer " + ANON_KEY);
             connection.setRequestProperty("Content-Type", "image/png");
             connection.setRequestProperty("Cache-Control", "max-age=31536000");
             connection.setFixedLengthStreamingMode(png.length);
